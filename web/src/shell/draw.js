@@ -32,7 +32,7 @@ export function plot(canvas, options) {
 
   const style = getComputedStyle(document.documentElement);
   const color = name => style.getPropertyValue(name).trim();
-  const left = 42, right = width - 14, top = 12, bottom = height - 34;
+  const left = 42, right = width - 14, top = 12, bottom = height - 40;
   const X = v => left + (v - x[0]) / (x[1] - x[0]) * (right - left);
   const Y = v => bottom - (v - y[0]) / (y[1] - y[0]) * (bottom - top);
   const clippedY = v => Y(Math.max(y[0], Math.min(y[1], v)));
@@ -52,7 +52,7 @@ export function plot(canvas, options) {
   ctx.textAlign = 'center';
   for (const t of xt) ctx.fillText(t, X(t), bottom + 13);
   ctx.textAlign = 'right';
-  ctx.fillText(xl, right, height - 6);
+  ctx.fillText(xl, right, height - 12);
 
   for (const series of s) {
     ctx.strokeStyle = color(series.c);

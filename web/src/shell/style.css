@@ -92,7 +92,7 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:.5px solid rgb
 .seg{display:flex;background:var(--fill);border-radius:8px;padding:2px}.seg button{flex:1;text-align:center;height:27px;border-radius:6px;font-size:13px;color:var(--ink2)}
 .seg button[aria-pressed=true]{background:var(--raise);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .goal{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--fill);margin-bottom:16px}
-.goal b{font-weight:620}.goal .st{margin-left:auto;font-weight:600;white-space:nowrap;color:var(--ink3)}.goal.ok .st{color:var(--ok)}
+.goal b{font-weight:620}.goal .st{flex:none;margin-left:auto;font-weight:600;white-space:nowrap;color:var(--ink3)}.goal.ok .st{color:var(--ok)}
 .imgs{display:grid;gap:14px}.imgs.n1{grid-template-columns:1fr}.imgs.n2{grid-template-columns:1fr 1fr}.imgs.n3{grid-template-columns:repeat(3,1fr)}
 figure{margin:0}figcaption{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:6px}figcaption span{color:var(--ink3)}
 canvas{width:100%;display:block;border-radius:8px;background:#0a0b0d}canvas.px{image-rendering:pixelated}canvas.chart{background:none;border-radius:0}
