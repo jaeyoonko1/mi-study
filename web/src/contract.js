@@ -196,16 +196,19 @@ export function createRegistry(entries, api, nodes) {
   return new Map(ids.filter(id => labs.has(id)).map(id => [id, labs.get(id)]));
 }
 
-function numericArray(values, path, length, width) {
-  list(values, path, length);
-  for (let i = 0; i < values.length; i++) {
-    if (width) numericArray(values[i], path + '[' + i + ']', width);
-    else if (!Number.isFinite(values[i])) finite(values[i], path + '[' + i + ']');
+function checkNumbers(value, path, seen) {
+  if (typeof value === 'number') return finite(value, path);
+  if (!value || typeof value !== 'object' || seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView))) {
+    for (let i = 0; i < value.length; i++) {
+      if (!Number.isFinite(value[i])) checkNumbers(value[i], path + '[' + i + ']', seen);
+    }
+  } else if (value instanceof Map || value instanceof Set) {
+    for (const item of value) checkNumbers(item, path + '[]', seen);
+  } else {
+    for (const key of Object.keys(value)) checkNumbers(value[key], path + '.' + key, seen);
   }
-}
-
-function dimension(value, path) {
-  requireValue(Number.isSafeInteger(value) && value > 0, path, '양의 정수 필요');
 }
 
 export function validateResult(lab, params, result) {
@@ -217,37 +220,13 @@ export function validateResult(lab, params, result) {
   record(result.m, 'result.m', lab.mets.map(([k]) => k));
   for (const [k] of lab.mets) finite(result.m[k], 'result.m.' + k);
 
-  // 영상과 학습 배열은 전송 시 모두 JSON 배열이다. 실험 id에는 의존하지 않는다.
-  const hasCnr = ['cur', 'raw', 'dif'].some(k => k in result);
-  const hasDie = ['A', 'Bb', 'D', 'cls'].some(k => k in result);
-  const hasTrain = ['G', 'map', 'lv', 'lt', 'va'].some(k => k in result);
-  requireValue(Number(hasCnr) + Number(hasDie) + Number(hasTrain) <= 1, 'result', '결과 형식 혼합');
-  if (hasCnr || hasDie || 'W' in result || 'H' in result) {
-    dimension(result.W, 'result.W');
-    dimension(result.H, 'result.H');
-    const size = result.W * result.H;
-    if (hasCnr) {
-      numericArray(result.raw, 'result.raw', size);
-      numericArray(result.dif, 'result.dif', size);
-      numericArray(result.cur, 'result.cur', 48, 2);
-      for (const [i, [d, pod]] of result.cur.entries()) {
-        const at = 'result.cur[' + i + ']';
-        requireValue(d === 30 + 10 * i, at + '[0]', '지름 간격 불일치');
-        requireValue(pod >= 0 && pod <= 1, at + '[1]', '검출률 범위 초과');
-      }
-      const point = result.cur.find(([d]) => d === params.size);
-      requireValue(point && point[1] === result.m.pod, 'result.m.pod', '현재 지름의 곡선 값과 불일치');
-    } else {
-      for (const key of ['A', 'Bb', 'D', 'cls']) numericArray(result[key], 'result.' + key, size);
-      requireValue(result.cls.every(v => v === 0 || v === 1 || v === 2), 'result.cls', '잘못된 분류');
-    }
-  } else if (hasTrain) {
-    dimension(result.G, 'result.G');
-    numericArray(result.map, 'result.map', result.G ** 2);
-    numericArray(result.va, 'result.va', 400, 3);
-    numericArray(result.lt, 'result.lt', params.ep + 1, 2);
-    numericArray(result.lv, 'result.lv', params.ep + 1, 2);
+  let copy;
+  try {
+    copy = structuredClone(result);
+  } catch (cause) {
+    throw new TypeError('result: 구조화 복제가 불가능한 값', { cause });
   }
+  checkNumbers(copy, 'result', new WeakSet());
   return result;
 }
 

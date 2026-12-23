@@ -66,7 +66,7 @@ test('Worker 진입점은 ready 이후 검증·진행·결과 또는 오류를 �
   assert.match(messages[5].message, /seed/);
 });
 
-test('UTF-8 Blob, ready 한 번, 조건 스냅샷, 타 작업 무시, 정상 종료', async t => {
+test('UTF-8 Blob, ready 한 번, 조건 스냅샷, 타 작업 무시, 성공 후 Worker 재사용', async t => {
   const h = harness(t);
   const p = { ...params };
   const pending = h.run(p);
@@ -84,7 +84,14 @@ test('UTF-8 Blob, ready 한 번, 조건 스냅샷, 타 작업 무시, 정상 종
   worker.receive({ job, type: 'result', result });
   assert.deepEqual(await pending, result);
   assert.deepEqual(h.fractions, [0.4]);
-  assert.equal(worker.terminated, 1);
+  assert.equal(worker.terminated, 0);
+  const again = h.run({ x: 4 });
+  assert.equal(h.workers.length, 1);
+  const next = worker.sent[1];
+  assert.notEqual(next.job, job);
+  worker.receive({ job, type: 'result', result });
+  worker.receive({ job: next.job, type: 'result', result: { p: next.params, m: { y: 11 } } });
+  assert.equal((await again).m.y, 11);
   assert.deepEqual(h.revoked, [worker.url]);
 });
 
@@ -186,19 +193,21 @@ test('Python 전송이 늦게 끝나도 취소 즉시 종료하고 후속 메시
 });
 
 function python(t, handler) {
-  replace(t, 'location', new URL('http://127.0.0.1:8765/'));
+  replace(t, 'location', new URL('http://127.0.0.1:8931/'));
   replace(t, 'fetch', handler);
   return createPython('test-token');
 }
 
 test('file, 다른 출처, 토큰 없음은 요청 금지', t => {
   replace(t, 'fetch', () => assert.fail('unexpected request'));
-  for (const url of ['file:///dist/index.html', 'https://example.org/', 'http://localhost:8765/']) {
+  for (const url of ['file:///dist/index.html', 'https://example.org/', 'http://localhost:8931/']) {
     replace(t, 'location', new URL(url));
     assert.equal(createPython('test-token'), null);
   }
-  replace(t, 'location', new URL('http://127.0.0.1:8765/'));
+  replace(t, 'location', new URL('http://127.0.0.1:8931/'));
   assert.equal(createPython(''), null);
+  replace(t, 'location', new URL('http://127.0.0.1:9123/'));
+  assert.ok(createPython('test-token'));
 });
 
 test('동일 출처 POST, Caps 및 UTF-8 다중 청크 NDJSON, 마지막 줄 개행 없음', async t => {
@@ -267,7 +276,8 @@ test('응답 중단·시간 초과는 전환하고 인증 거부와 잘못된 Ca
     if (mode === 'timeout') t.mock.timers.tick(120000);
     await setImmediate();
     const w = h.workers.at(-1);
-    const { job } = w.ready();
+    if (!w.sent.length) w.ready();
+    const { job } = w.sent.at(-1);
     w.receive({ job, type: 'result', result });
     assert.deepEqual(await pending, result);
   }

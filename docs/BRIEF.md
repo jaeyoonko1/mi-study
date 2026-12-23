@@ -127,3 +127,5 @@ prototype/index.html    시안 원본 (수정 금지)
 - 다시 계산하는 동안 앞 결과를 지우거나 검게 만들지 않는다. "계산 중" 표시는 150 ms 넘게 걸릴 때만 보인다.
 - 기본 포트 8765는 이 PC의 다른 프로그램이 쓰고 있다. 기본값을 8790으로 바꾸고 `--port`를 받는다. Host와 Origin 검사는 실제 포트를 따른다. 화면 안내와 README도 맞춘다.
 - 고정폭 글꼴의 대체 순서를 `"JetBrains Mono",Consolas,"Noto Sans KR",monospace`로 통일한다. 지금은 안내 명령이 한글 윈도우의 거친 글꼴로 나온다.
+
+추가(2026-12-24): 8790과 8791은 이 PC의 다른 프로그램이 쓰고 있어 기본 포트를 **8931**로 한다. PyTorch는 `.venv`에 있다(전역 numpy·OpenCV 등을 함께 본다). 서버와 pytest는 `.venv\Scripts\python`으로 돌린다.

@@ -20,8 +20,8 @@ import pytest
 from engine.mi_lab import server
 
 ROOT = Path(__file__).resolve().parents[1]
-ADDRESS = ("127.0.0.1", 8765)
-HOST = "127.0.0.1:8765"
+ADDRESS = ("127.0.0.1", 8931)
+HOST = "127.0.0.1:8931"
 ORIGIN = "http://" + HOST
 CAPS = "/api/capabilities"
 RUN = "/api/run"
@@ -94,17 +94,12 @@ def html():
 
 @contextmanager
 def running(html):
-    app = server.create_app(html)
-    try:
-        sock = server.bind()
-    except OSError as exc:
-        if exc.errno != errno.EADDRINUSE:
-            raise
-        # Test transport only. Never send requests to a pre-existing service.
-        sock = socket.socket()
-        sock.bind(("127.0.0.1", 0))
-    with sock, patch.object(sys.modules[__name__], "ADDRESS", sock.getsockname()):
-        service = server.make_server(app)
+    sock = server.bind(0)
+    address = sock.getsockname()
+    host = f"127.0.0.1:{address[1]}"
+    with sock, patch.multiple(sys.modules[__name__], ADDRESS=address, HOST=host, ORIGIN="http://" + host):
+        app = server.create_app(html, port=address[1])
+        service = server.make_server(app, port=address[1])
         thread = threading.Thread(target=service.run, kwargs={"sockets": [sock]}, daemon=True)
         thread.start()
         try:
@@ -136,16 +131,16 @@ def test_restart_rotates_token(html):
 def test_busy_port_preserves_listener(live):
     _, token = live
     with pytest.raises(OSError) as occupied:
-        server.bind()
+        server.bind(ADDRESS[1])
     assert occupied.value.errno == errno.EADDRINUSE
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "engine.mi_lab.server"], cwd=ROOT,
+        [sys.executable, "-B", "-m", "engine.mi_lab.server", "--port", str(ADDRESS[1])], cwd=ROOT,
         env={**os.environ, "PYTHONUTF8": "1"}, capture_output=True, timeout=15, encoding="utf-8"
     )
     assert result.returncode == 1
-    assert "127.0.0.1:8765 포트가 이미 사용 중입니다. 실행 중인 MI 엔진을 확인한 뒤 다시 시도하세요." in result.stderr
+    assert f"{HOST} 포트가 이미 사용 중입니다. 실행 중인 MI 엔진을 확인한 뒤 다시 시도하세요." in result.stderr
     with pytest.raises(OSError) as still_occupied:
-        server.bind()
+        server.bind(ADDRESS[1])
     assert still_occupied.value.errno == errno.EADDRINUSE
     assert fetch(CAPS, {}, token=token)[0] == 200
 
@@ -164,7 +159,7 @@ def test_index_serves_same_script_and_server_csp(live, html):
     )
     assert not headers.get("Access-Control-Allow-Origin")
     assert fetch("/", headers={"Origin": "null"})[0] == 403
-    assert fetch("/", headers={"Host": "localhost:8765"})[0] == 403
+    assert fetch("/", headers={"Host": "localhost:8931"})[0] == 403
     assert fetch(CAPS)[0] != 200
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert fetch(path)[0] != 200
@@ -174,8 +169,8 @@ def test_headers_and_log_privacy(live, caplog, capsys):
     _, token = live
     for name, invalid, status in [
         ("Authorization", ["", "Bearer bad", "null"], 401),
-        ("Origin", ["null", "http://localhost:8765", ORIGIN + "/"], 403),
-        ("Host", ["localhost:8765", "127.0.0.1:8764"], 403),
+        ("Origin", ["null", "http://localhost:8931", ORIGIN + "/"], 403),
+        ("Host", ["localhost:8931", "127.0.0.1:8764"], 403),
         ("Content-Type", ["text/plain", "application/jsonp"], 415),
     ]:
         valid = {"Origin": ORIGIN, "Authorization": "Bearer " + token,
@@ -301,3 +296,56 @@ def test_duplicate_cancel_disconnect_and_cleanup(live, monkeypatch, disconnect):
     assert stopped.wait(5)
     wait_until(lambda: not app.state.jobs)
     assert fetch(CANCEL, {"job": req["job"]}, token=token)[0] == 204
+
+
+def test_default_and_custom_port(html):
+    assert server.ADDRESS == ("127.0.0.1", 8931)
+    with patch.object(server, "bind", side_effect=PermissionError(errno.EACCES, "in use")) as bind:
+        assert server.main([]) == 1
+        bind.assert_called_once_with(8931)
+    with patch.object(server, "bind", return_value=socket.socket()) as bind:
+        with patch.object(server, "make_server"):
+            assert server.main(["--port", "9321"]) == 0
+        bind.assert_called_once_with(9321)
+    with running(html) as (_, token):
+        assert fetch(CAPS, {}, token=token)[0] == 200
+        assert fetch("/", headers={"Host": "127.0.0.1:8931"})[0] == 403
+        assert fetch(CAPS, {}, token=token, headers={"Origin": "http://127.0.0.1:8931"})[0] == 403
+
+
+@pytest.mark.parametrize("port", ["0", "-1", "65536", "abc"])
+def test_invalid_cli_port(port):
+    with pytest.raises(SystemExit) as error:
+        server.main(["--port", port])
+    assert error.value.code == 2
+
+
+def test_web_adapter_on_live_custom_port(live):
+    # Node fetch needs an absolute URL and the Origin normally supplied by the browser.
+    script = r"""
+        import assert from 'node:assert/strict';
+        import { createPython } from './web/src/engine/python.js';
+        import { createExecutor } from './web/src/engine/browser.js';
+        import { defaults } from './web/src/contract.js';
+        globalThis.location = new URL(process.argv[1]);
+        const http = globalThis.fetch;
+        const html = await (await http(location)).text();
+        const token = html.match(/<meta name="mi-token" content="([^"]+)">/)[1];
+        globalThis.fetch = (path, opts) => http(new URL(path, location), {
+          ...opts, headers: { ...opts.headers, Origin: location.origin }
+        });
+        const client = createPython(token);
+        const caps = await client.capabilities();
+        for (const id of ['o_cnr', 'r_reference']) {
+          assert.ok(caps.labs.includes(id));
+          const { register } = await import('./web/src/labs/' + id + '.js');
+          const lab = register({});
+          const execute = createExecutor(new Map([[id, lab]]), '', client, assert.fail);
+          const p = defaults(lab);
+          const r = await execute('python', id, p, 7, new AbortController().signal, () => {});
+          assert.deepEqual(r.p, p);
+          assert.ok(Number.isInteger(r.m.fp));
+        }
+    """
+    subprocess.run(["node", "--input-type=module", "-e", script, ORIGIN],
+                   cwd=ROOT, check=True, timeout=30)

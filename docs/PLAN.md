@@ -1,6 +1,6 @@
 # MI 검사 실습 웹 1단계 구현 계획
 
-**`docs/BRIEF.md` 변경 2를 우선한다.** 읽기 전용 `prototype/index.html`에서 RAW·동기 계산·화면·저장을 분리한다. 로드맵, 단계 기준, 실험 3개를 단일 HTML에서 실행하고 선택적으로 로컬 Python에 연결한다.
+**`docs/BRIEF.md` 변경 3을 우선한다.** 읽기 전용 `prototype/index.html`에서 RAW·동기 계산·화면·저장을 분리한다. 로드맵, 단계 기준, 실험 3개를 단일 HTML에서 실행하고 선택적으로 로컬 Python에 연결한다.
 
 ## 1. 병렬 구현 계약
 
@@ -64,7 +64,7 @@ type Lab<R extends Result> = {
 아래는 파일별 **전체 공개 이름**이다. 경로는 `web/src/shell/` 기준이다. 함수 인자 root는 HTMLElement, n은 CourseNode, id는 문자열이다. 외부 파일은 아래 명시한 모듈에서만 가져온다. 모듈 전역에서 앱 상태를 찾지 않는다.
 
 - `app.js`의 `startApp({nodes,course,labs,workerBase64}):void`가 `./home.js`의 mountHome, `./concept.js`의 mountConcept, `./levels.js`의 path·average·bar·mountLevel, `./bench.js`의 mountBench·mountCode, `./runs.js`의 mountRuns, `./images.js`의 mountImages, `./state.js`의 openState, `../engine/python.js`의 createPython, `../engine/browser.js`의 createExecutor를 가져온다. `labs:Map<string,Lab>`과 `byId:Map<string,CourseNode>`를 쓴다. `#map/#runs/#images` 외 해시는 byId로 찾고 없으면 map이다. 틀에서 노드·실험 id 리터럴을 쓰지 않는다.
-- 공통 `ctx={nodes,byId,course,labs,state,topics,save,go,refresh,sidebar,toast,execute,session}`를 app이 한 번 생성한다. `topics:Map<string,number>`는 주제 인덱스(기본 0), `session={tab:'lab'|'read'|'code',base:Result|null,engine:Engine,caps:Caps|null}`는 기본 lab/null/browser/null이다. `save():boolean`은 같은 state 객체를 저장한다. `go(hash:string):void`는 # 없는 값으로 이동, `refresh():void`는 현재 경로 재표시, `sidebar():void`는 좌측만 갱신, `toast(text:string,label?:string,action?:()=>void):void`는 4.5초 안내다. execute는 1.4의 함수다.
+- 공통 `ctx={nodes,byId,course,labs,state,topics,save,go,refresh,sidebar,toast,execute,session}`를 app이 한 번 생성한다. `topics:Map<string,number>`는 주제 인덱스(기본 0), `session={zoom?:number|null,tab:'lab'|'read'|'code',base:Result|null,engine:Engine,caps:Caps|null}`는 기본 lab/null/browser/null이다. `save():boolean`은 같은 state 객체를 저장한다. `go(hash:string):void`는 # 없는 값으로 이동, `refresh():void`는 현재 경로 재표시, `sidebar():void`는 좌측만 갱신, `toast(text:string,label?:string,action?:()=>void):void`는 4.5초 안내다. execute는 1.4의 함수다.
 - app은 전환 전에 현재 화면의 `dispose():void`를 호출한다. `Screen={dispose():void,redraw?():void}`다. 리사이즈·글꼴 준비 후 현재 화면만 redraw한다. app이 `#side`, `#pal`, `#toast`, 노드 헤더·탭·이전/다음·`[data-go]` 위임을 맡는다. 노드가 바뀌면 base를 비우고 목록에서 진입하면 lab 탭을 연다. app이 home/runs/images에는 main을, mountLevel에는 .lvrow 안의 빈 컨테이너를, mountConcept(page)·mountBench·mountCode에는 헤더 아래의 빈 본문(실험은 `#body`)을 넘긴다. 각 mount는 root 내부만 교체한다. home은 panel을 교체하거나 닫을 때 자식 Screen도 dispose한다.
 - `levels.js`(import 없음)에서 `level(state,id):number`, `path(nodes,state):Set<string>`, `next(nodes,state):CourseNode|null`, `average(nodes,state):number`, `bar(state,id):string`(시안 .lv HTML), `mountLevel(root,ctx,n):void`(단계 버튼·저장·되돌리기)를 제공한다. app과 home이 사용한다. path는 필수+선택 과정과 재귀 필수 선행이다. next는 이 집합에서 본인 <70, 모든 pre ≥30인 RAW순 첫 노드다. rec는 제외한다. 평균은 반올림, 빈 집합은 0이다. 변경과 되돌리기 때 save와 refresh를 호출한다.
 - `concept.js`는 levels의 level·bar를 가져온다. `mountConcept(root,ctx,n,mode):Screen`에서 mode는 `'page'`(app의 단계 기준 탭·비실험) 또는 `'panel'`(home의 상세 본문)이다. 주제 전환·요약·30 인지·70 활용·100 체화 세 예시·실수·키워드를 공유한다. 같은 점수는 “지금 여기”, 바로 위는 “다음 목표”, 아래는 “지나온 단계”다. page는 선행·추천·후속 링크까지 그린다. panel의 관계 이동은 home이 그린다.
@@ -82,14 +82,14 @@ type Lab<R extends Result> = {
 - `Request={job:string,id:string,version:number,params:P,seed:number}`(UUID v4, uint32), `Message={job,type:'progress',fraction:number}` 또는 `{job,type:'result',result:Result}` 또는 `{job,type:'error',message:string}`다. `Caps={labs:string[],torch:boolean,device:'cpu'|'cuda'|null}`이다. `onProgress(fraction:number):void`는 0~1 단조 증가다. signal은 AbortSignal이다.
 - `engine/python.js`(import 없음)의 `createPython(token:string):PythonClient`가 `capabilities():Promise<Caps>`, `run(req,signal,emit:(msg:Message)=>void):Promise<void>`를 반환한다. app이 mi-token meta를 읽고 지운다. file 또는 토큰 부재면 client=null로 두고 요청을 보내지 않는다. 연결 성공 시 session.caps를 채우고 지원 목록 교집합만 허용한다. 같은 출처에 Bearer 토큰과 JSON으로 POST한다. `/api/capabilities`는 `{}`→Caps, `/api/run`은 Request→NDJSON Message(한 줄씩 emit), abort 시 별도 `/api/cancel`은 `{job}`→204다.
 - `engine/browser.js`는 contract의 validateRequest·validateMessage를 가져온다. app이 `createExecutor(labs,workerBase64,client:PythonClient|null,onFallback:(reason:string)=>void):Execute`를 호출해 ctx.execute로 전달한다. `Execute=(engine:Engine,id:string,p:P,seed:number,signal:AbortSignal,onProgress:(fraction:number)=>void)=>Promise<Result>`다. D가 job을 생성하고 두 경로의 메시지를 검사한다. 다른 job은 무시, 오류는 reject, 사용자 취소는 AbortError다. 서버 단절 시 onFallback으로 app의 선택·안내를 갱신하고 새 job으로 브라우저 재실행한다.
-- `engine/worker.js`는 contract의 validateRequest·runLab을 가져온다. `startWorker(labs):void`가 수신기를 설치하고 `{type:'ready'}`를 보낸다. browser는 ready 후 Request 한 건을 전송한다. Worker는 자체 signal로 runLab을 호출하고 Message를 보낸다. 종료·취소·오류 때 browser가 Worker를 해제한다.
+- `engine/worker.js`는 contract의 validateRequest·runLab을 가져온다. `startWorker(labs):void`가 수신기를 설치하고 `{type:'ready'}`를 보낸다. browser는 ready 후 Request 한 건을 전송한다. Worker는 자체 signal로 runLab을 호출하고 Message를 보낸다. 정상 완료한 Worker 하나를 유지해 다음 요청에 재사용한다. 취소·오류 때는 해제한다.
 - Python의 `optics.run`, `samples.run`, `train.run`은 모두 `(params:dict, seed:int, report:Callable[[float],None], cancelled:Callable[[],bool]) -> dict`다. 각각 검출·정합·학습 결과를 1.1과 같은 키로 반환한다. 취소 시 `concurrent.futures.CancelledError`를 던진다. G는 패키지 상대 import와 고정 허용 목록으로만 호출한다. E/F가 코드 탭의 Python 함수와 구현을 함께 소유한다.
 
 ## 2. 실험 실행과 빌드 검사
 
 - 세 실험은 `engine:['browser','python']`, version 1이다. 프리셋은 기본값에 덮는다. 학습만 slow=true(110 ms), 나머지는 0 ms다. 진행률은 영상 행 묶음·POD 구간·학습 에폭마다 %로 갱신한다. signal과 함수는 전송하지 않는다.
-- 입력 즉시 디바운스 전에 이전 실행 번호를 무효화하고 타이머·요청을 취소한다. 탭·경로·엔진 전환과 재렌더도 동일하다. 현재 실행의 진행·오류·결과만 반영한다. 완료 전 저장과 기준 고정을 막는다.
-- Node 24에서 신뢰한 소스를 import한다. 파일명·노드·중복·필드·튜플·상호 배타 옵션·범위·격자·선택지와 기본/프리셋의 Promise·지표·배열·포매터·goal·code를 검사한다. 예컨대 `web/src/labs/o_cnr.js groups[1].c[2].step: 양수 필요`와 함께 실패하면 기존 산출물을 교체하지 않는다.
+- 영상 실험은 진행 중인 계산을 마쳐 표시한 뒤 대기 중인 최신 입력 하나만 실행한다. 150 ms를 넘기면 새 입력이 있을 때 취소하고, 없을 때만 진행률을 표시한다. 이전 영상과 지표를 유지하며 마지막 값의 결과만 저장·고정한다. slow 실험은 입력 즉시 취소하고 110 ms 대기한다. 탭·경로·엔진 전환과 화면 폐기 시 타이머와 실행을 취소한다.
+- Node 24에서 신뢰한 소스를 import한다. 파일명·노드·중복·필드·튜플·상호 배타 옵션·범위·격자·선택지와 기본/프리셋의 Promise·지표·포매터·goal·code를 검사한다. 공통 결과 검사는 p 일치, m 키와 유한값, 구조화 복제 가능성, 중첩 숫자의 유한성만 다룬다. 개별 배열 모양은 각 실험 시험에서 검사한다. 예컨대 `web/src/labs/o_cnr.js groups[1].c[2].step: 양수 필요`와 함께 실패하면 기존 산출물을 교체하지 않는다.
 
 ## 3. 단일 HTML과 CSP
 
@@ -150,9 +150,9 @@ Node 표준 모듈만 쓰고 글꼴만 Python 3.12 fontTools로 처리한다. �
 
 ## 5. Python 엔진
 
-- `py -3.12 -m engine.mi_lab.server`로 127.0.0.1:8765에만 바인딩한다. FastAPI/uvicorn 단일 프로세스, 프록시 헤더·API 문서·CORS·access log를 끈다. 시작마다 `secrets.token_urlsafe(32)`를 새로 만든다.
-- 실제 bind에서 EADDRINUSE(Windows 10048)면 stderr에 “127.0.0.1:8765 포트가 이미 사용 중입니다. 실행 중인 MI 엔진을 확인한 뒤 다시 시도하세요.”를 출력하고 종료 코드 1로 끝낸다. 포트 변경·기존 프로세스 종료는 하지 않는다.
-- 모든 요청의 Host는 `127.0.0.1:8765` 한 개만 허용한다. 최초 `GET /`과 `GET /index.html`만 무토큰이며 Origin이 있다면 정확히 `http://127.0.0.1:8765`여야 한다. dist 응답의 빈 meta에 토큰을 넣고 `Cache-Control: no-store`로 보낸다. JS는 읽고 meta를 지운 뒤 메모리에만 둔다. URL·저장소·로그에 토큰, 요청 본문, 헤더를 남기지 않는다.
+- `py -3.12 -m engine.mi_lab.server`로 기본 `127.0.0.1:8931`에 바인딩한다. `--port`로 1~65535 범위의 포트를 지정할 수 있고 호스트는 루프백으로 고정한다. FastAPI/uvicorn 단일 프로세스, 프록시 헤더·API 문서·CORS·access log를 끈다. 시작마다 `secrets.token_urlsafe(32)`를 새로 만든다.
+- bind 충돌·권한 오류는 실제 주소와 `--port` 안내를 stderr에 출력하고 종료 코드 1로 끝낸다. 자동 포트 변경·기존 프로세스 종료는 하지 않는다.
+- 모든 요청의 Host는 실행 포트의 `127.0.0.1:<port>` 한 개만 허용한다. HTTP 기본 포트 80은 포트 표기를 생략한다. 최초 `GET /`과 `GET /index.html`만 무토큰이며 Origin이 있다면 해당 서버의 Origin과 정확히 일치해야 한다. dist 응답의 빈 meta에 토큰을 넣고 `Cache-Control: no-store`로 보낸다. JS는 읽고 meta를 지운 뒤 메모리에만 둔다. URL·저장소·로그에 토큰, 요청 본문, 헤더를 남기지 않는다.
 - [Origin이 생략될 수 있는 GET](https://fetch.spec.whatwg.org/#origin-header)을 피하려고 API는 POST만 쓴다. Origin은 위 값과 완전 일치, `Authorization: Bearer <token>`은 상수 시간 비교한다. 누락·중복·null·불일치는 거부(인증 401, 출처·호스트 403). JSON만 허용(415), 파싱 전 Content-Length와 실제 누적 바이트 모두 16 KiB 제한(413). 서버는 빌드가 HTML에 내장한 제어 스키마와 자체 함수 허용 목록으로 id·버전·키·타입·유한성·범위·step·seg·seed를 검사한다(422). 코드·경로·이미지를 받지 않는다.
 
 |POST 경로|요청 → 응답|
@@ -184,15 +184,16 @@ Node 표준 모듈만 쓰고 글꼴만 Python 3.12 fontTools로 처리한다. �
 |§1|Edge에서 시안과 밝게/어둡게, 1440·1080·861·860·390 px 대조. 사이드바·검색·탭·프리셋 되돌리기·기준 차트·코드 복사/수동 선택·기록 재열기/삭제 복구 확인|
 |변경 2 로드맵|roadmap에서 5층·10영역·75카드 좌표, 선행·후속 경로, 선택 과정 밖 필수 선행 포함, 개수·영역 평균, 선행 0→30 및 본인 30→70 추천 변화·후보 없음 확인. Edge에서 선택·더블클릭·검색 이동, 주황/초록 선·전체 연결, 드래그·Ctrl+휠·전체·폭 맞춤·±, 계층도/단계표 전환, 행 Enter·Space 선택과 스크롤 방지 확인|
 |변경 2 단계|861 px 이상 우측 상시 표시, 860 px 이하 하단 창 열기·닫기 확인. 세 화면에서 네 점수별 현재·다음·이전 표시, 복수 주제 전환, 체화 예시 3종·실수·키워드 일치 확인|
-|§3 계약|contract에서 시안 제어·프리셋, 등록 순서, 누락·범위·형식 오류 경로, 기본/프리셋 반환형, 요청·응답 job, POD 일치, 진행률 격리·취소 확인|
+|§3 계약|contract에서 시안 제어·프리셋, 등록 순서, 누락·범위·형식 오류 경로, 기본/프리셋 반환형, 요청·응답 job, 구조화 복제·유한성, 진행률 격리·취소 확인|
 |§2·3·변경 2|build에서 새 RAW와 75행 7열·147주제×10항목 순서와 문자열 깊은 비교. 틀에 실제 id 리터럴 0개. 시험용 기존 노드 JS 하나로 자동 등록, 필수 필드 삭제·오타·범위 오류마다 파일/필드 진단과 실패 확인|
+|변경 3|bench에서 중간 입력 병합·150 ms 경계·순서·저장·고정·화면 유지와 고정폭 글꼴을 검사한다. 실제 Edge 또는 Node Worker에서 두 영상 실험 모두 2초간 결과가 20회 이상 바뀌어야 한다.|
 |§3·6|engine 및 실제 Edge에서 dist만 복사해 file/서버 각각 세 실험 실행. Worker 시작·진행·종료, 연속 입력과 탭 이동 후 늦은 성공·실패 무시, CSP 위반·외부 요청 0건. 별도 차단 시험에서 외부 연결과 무허가 스크립트 거부|
 |§4.1·3·변경 2|imaging/test_imaging 양쪽에서 seed 1/7/99, noise=false 및 다이 ns=0으로 배열·POD·지표 동일. 30~500 간격 10, 48점 각각 400회, 무잡음 20×20, 곡선과 현재 POD 일치 확인. 균일 배경 FP=0, dx=dy=cd=br=0이면 결함 밖 모든 D=0, FP=0|
 |§4.2·4|같은 두 시험에서 BF/DF 노출 200→1500→6000→12000, 포화 전 CNR 엄격 증가. gain 1/4/8에서 CNR·판정 동일. 음수·반 DN·상한 초과로 8/12 bit 반올림과 포화 확인|
 |§4.5|test_cross에서 동일 입력을 Node와 Python에 전달. 무잡음 정수 DN·분류·개수 일치, 연속 배열·지표 절대차 ≤10⁻⁸. 잡음은 엔진별 평탄부 10만 표본의 양자화 전 평균 오차 ≤5표준오차, 분산 이론값 ±5%. 시드 0~19의 평균 POD 차 ≤0.05, FP·RMS는 보정 후 중앙값이 최저|
 |§4.6·경향|train/test_train에서 비포화 고정 소배치의 BCE+wd·‖w‖²/2 전 가중치·편향 기울기를 중앙차분(h=10⁻⁵, 절대차 ≤10⁻⁶)과 비교. torch 없어도 NumPy로 검사. 기본+전 프리셋 13건은 seed 7로 4절 판정·경향과 합성 표시 확인|
 |§5 코드·장치|test_code에서 Node가 생성한 4+4+5개 문자열을 그대로 `engine/`을 작업 경로로 Python 자식 프로세스에 전달. 출력·배열·판정 검사. torch 부재 시 학습 5건만 건너뜀, 나머지 8건 실행. 브라우저 학습과 부재 안내 확인, CUDA 환경에서는 실제 장치 확인|
-|§5 서버|test_server에서 8765 선점 후 두 번째 기동의 안내·종료 코드 1·기존 리스너 유지 확인. 실제 루프백 시작·재시작, 이전 토큰·위조/누락/중복 Origin·Host·인증, 초과 본문·잘못된 값 거부, 로그 무노출, 취소·연결 유실 후 작업표 비움. 브라우저에서 서버 종료 중 세 실험 재실행|
+|§5 서버|test_server에서 기본값 8931 및 지정 포트 검증, 시험 포트 선점 후 두 번째 기동의 안내·종료 코드 1·기존 리스너 유지 확인. 실제 루프백 시작·재시작, 이전 토큰·위조/누락/중복 Origin·Host·인증, 초과 본문·잘못된 값 거부, 로그 무노출, 취소·연결 유실 후 작업표 비움. 브라우저에서 서버 종료 중 세 실험 재실행|
 |§6 이미지|식별 가능한 이름의 파일 선택·드롭 후 입력값 초기화. 번호만 본문·alt에 표시, DOM·저장·기록·콘솔·통신에 이름/경로 없음. 미리보기 폐기 시 Blob URL 해제|
 |§7·변경 2|state에서 신규 0점·기록 0, done→70·명시적 0 우선·0 생략 왕복·sample의 done/levels/예시 기록 제외, 단계 변경/되돌리기·과정·보기·선·last 재로드 확인. 손상·미래 버전·저장 차단·용량 초과·두 번 이전 시 원본 또는 백업 보존|
 |§8|build에서 포함 글꼴 문자표·OFL·선택 글꼴 유무별 출력 확인. 오프라인 한글·수식·코드·축 렌더 확인|

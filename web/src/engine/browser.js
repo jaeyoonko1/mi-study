@@ -4,19 +4,29 @@ function cancelled() {
   return new DOMException('실험 계산을 취소했습니다.', 'AbortError');
 }
 
-function runWorker(source, request, signal, receive) {
+function runWorker(pool, source, request, signal, receive) {
   return new Promise((resolve, reject) => {
-    const bytes = Uint8Array.from(atob(source), ch => ch.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
-    let worker;
-    let ready = false;
+    let worker = pool.idle;
+    pool.idle = null;
+    let ready = !!worker;
+    let url;
     let finished = false;
     function finish(error, result) {
       if (finished) return;
       finished = true;
       signal.removeEventListener('abort', abort);
-      if (!ready) URL.revokeObjectURL(url);
-      worker?.terminate();
+      if (url && !ready) URL.revokeObjectURL(url);
+      if (error || pool.idle) worker?.terminate();
+      else {
+        pool.idle = worker;
+        worker.onmessage = null;
+        worker.onerror = worker.onmessageerror = () => {
+          if (pool.idle === worker) {
+            pool.idle = null;
+            worker.terminate();
+          }
+        };
+      }
       if (error) reject(error);
       else resolve(result);
     }
@@ -25,7 +35,11 @@ function runWorker(source, request, signal, receive) {
     }
 
     try {
-      worker = new Worker(url);
+      if (!worker) {
+        const bytes = Uint8Array.from(atob(source), ch => ch.charCodeAt(0));
+        url = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+        worker = new Worker(url);
+      }
       signal.addEventListener('abort', abort, { once: true });
       worker.onerror = event => {
         event.preventDefault();
@@ -50,6 +64,7 @@ function runWorker(source, request, signal, receive) {
           finish(error);
         }
       };
+      if (ready) worker.postMessage(request);
     } catch (error) {
       finish(error);
     }
@@ -57,6 +72,7 @@ function runWorker(source, request, signal, receive) {
 }
 
 export function createExecutor(labs, workerBase64, client, onFallback) {
+  const pool = { idle: null };
   return async function execute(engine, id, p, seed, signal, onProgress) {
     if (signal.aborted) throw cancelled();
     const lab = labs.get(id);
@@ -123,6 +139,6 @@ export function createExecutor(labs, workerBase64, client, onFallback) {
     }
 
     const { request, receive } = attempt();
-    return runWorker(workerBase64, request, signal, receive);
+    return runWorker(pool, workerBase64, request, signal, receive);
   };
 }

@@ -15,7 +15,7 @@ const hook = registerHooks({
     return { ...result, source: result.source + '\nexport { layout, link, edges, roadmap };' };
   }
 });
-const { layout, link, edges, roadmap } = await import(home).finally(() => hook.deregister());
+const { layout, link, edges, roadmap, mountHome } = await import(home).finally(() => hook.deregister());
 
 const html = await readFile(new URL('../prototype/index.html', import.meta.url), 'utf8');
 const part = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
@@ -176,4 +176,23 @@ test('상세에서 주제를 바꾸면 페이지도 같은 주제와 체화 예�
   assert.doesNotMatch(panel.innerHTML, /data-go=/);
   screen.dispose();
   assert.equal(panel.onclick, null);
+});
+
+test('노드를 열었다가 로드맵으로 돌아오면 시안처럼 확대 배율이 유지된다', () => {
+  const ctx = { ...context(), session: {} };
+  const el = () => ({
+    clientWidth: 800, clientHeight: 600, dataset: {}, style: {}, classList: { contains: () => false, add() {}, remove() {} },
+    addEventListener(type, fn) { this[type] = fn; },
+    querySelectorAll: () => [],
+    querySelector(key) { return this[key] ??= el(); }
+  });
+  const root = el();
+  const screen = mountHome(root, ctx);
+  root['.road']['#zp'].click();
+  const scaled = root['.road']['#world'].style.transform;
+  screen.dispose();
+  const returned = el();
+  const again = mountHome(returned, ctx);
+  assert.equal(returned['.road']['#world'].style.transform, scaled);
+  again.dispose();
 });

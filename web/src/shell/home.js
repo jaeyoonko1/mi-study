@@ -160,7 +160,7 @@ function panel(ctx, n, following) {
     <div class="pfoot"><button class="btn pri" data-go="${n.id}">${labs.has(n.id) ? '실험 열기' : '노드 열기'}</button></div>`;
 }
 
-function mountViewport(road, g, state, zoom, signal) {
+function mountViewport(road, g, state, session, signal) {
   const cv = road.querySelector('#cv');
   const fit = road.querySelector('#fit');
   const world = road.querySelector('#world');
@@ -168,9 +168,8 @@ function mountViewport(road, g, state, zoom, signal) {
   let pan;
 
   function fitZoom(value) {
-    zoom = value;
-    cv.dataset.zoom = zoom ?? '';
-    scale = zoom ?? Math.max(.62, Math.min(1.15, cv.clientWidth / RM.W));
+    session.zoom = value;
+    scale = value ?? Math.max(.62, Math.min(1.15, cv.clientWidth / RM.W));
     world.style.transform = `scale(${scale})`;
     fit.style.width = RM.W * scale + 'px';
     fit.style.height = g.H * scale + 'px';
@@ -190,7 +189,7 @@ function mountViewport(road, g, state, zoom, signal) {
     cv.scrollTop = y * scale - cv.clientHeight / 2;
   }
 
-  fitZoom(zoom);
+  fitZoom(session.zoom ?? null);
   road.querySelector('#zp').addEventListener('click', () => zoomBy(1.2), { signal });
   road.querySelector('#zm').addEventListener('click', () => zoomBy(1 / 1.2), { signal });
   road.querySelector('#z1').addEventListener('click', () => {
@@ -246,7 +245,7 @@ function mountViewport(road, g, state, zoom, signal) {
   return {
     center,
     dragging: () => dragging,
-    redraw() { if (zoom === null) fitZoom(null); }
+    redraw() { if (session.zoom === null) fitZoom(null); }
   };
 }
 
@@ -338,7 +337,6 @@ export function mountHome(root, ctx) {
     const sameView = old && old.classList.contains('tbl') === (state.view === 'table');
     const wasOpen = root.querySelector('#insp')?.classList.contains('open');
     const top = old?.scrollTop, left = old?.scrollLeft;
-    const zoom = Number(old?.dataset.zoom) || null;
     listener?.abort();
     disposePanel();
     mine = path(nodes, state);
@@ -351,9 +349,8 @@ export function mountHome(root, ctx) {
     const { signal } = listener;
     viewport = null;
     if (state.view === 'map') {
-      viewport = mountViewport(road, g, state, zoom, signal);
+      viewport = mountViewport(road, g, state, ctx.session, signal);
     } else {
-      cv.dataset.zoom = zoom ?? '';
       cv.addEventListener('keydown', event => {
         const row = event.target.closest('tr[data-n]');
         if (!row || (event.key !== 'Enter' && event.key !== ' ')) return;

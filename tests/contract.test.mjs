@@ -153,28 +153,16 @@ test('요청과 메시지는 같은 job·실험·입력·버전에만 유효하�
   }
 });
 
-test('지표 누락, 잘린 영상, 잘못된 곡선과 비유한 출력을 거부한다', () => {
+test('조건·지표와 복제 가능성·중첩 숫자만 공통 검사한다', () => {
   const lab = fixture();
-  for (const patch of [{ m: {} }, { W: 2, H: 1, raw: [1], dif: [0, 0], cur: [] },
-    { W: 1, H: 1, A: [1], Bb: [1], D: [0], cls: [3] },
-    { G: 2, map: [0.2], va: [], lt: [], lv: [] }, { cur: [[1, NaN]] }]) {
+  for (const patch of [{ m: {} }, { m: { score: 1, extra: 2 } }, { p: { ...params, offset: 0 } },
+    { f: () => 1 }, { value: Symbol() }, { values: [null, { a: [Infinity] }] },
+    { series: new Float64Array([NaN]) }, { data: new Map([['x', new Set([-Infinity])]]) }]) {
     assert.throws(() => validateResult(lab, params, { ...result(params), ...patch }), /result/);
   }
-});
-
-test('48개 지름과 현재 POD가 일치해야 하고 영상 필드 일부만 오면 거부한다', () => {
-  const lab = fixture();
-  lab.groups[0].c.push({ k: 'size', ko: '지름', d: 100, min: 30, max: 500, step: 10 });
-  lab.mets = [['pod', '검출률', '%', String, 1]];
-  const p = { ...params, size: 100 };
-  const cur = Array.from({ length: 48 }, (_, i) => [30 + 10 * i, i < 7 ? 0 : 0.9]);
-  const r = { p, m: { pod: 0.9 }, W: 1, H: 1, raw: [42], dif: [-1], cur };
-  validateResult(lab, p, r);
-  assert.throws(() => validateResult(lab, p, { ...r, m: { pod: 0.8 } }), /result.m.pod/);
-  assert.throws(() => validateResult(lab, p, { ...r, cur: cur.slice(1) }), /result.cur/);
-  assert.throws(() => validateResult(lab, p, { p, m: r.m, dif: [-1] }), /result.W/);
-  cur[47][0] = 499;
-  assert.throws(() => validateResult(lab, p, r), /result.cur\[47\]/);
+  const other = { ...result(params), W: 'west', H: null, D: { tag: true }, raw: new Set([3]) };
+  other.self = other;
+  assert.equal(validateResult(lab, params, other), other);
 });
 
 test('끝나지 않은 Promise 대기 중에도 취소하면 즉시 거부하고 늦은 진행은 무시한다', { timeout: 1000 }, async () => {

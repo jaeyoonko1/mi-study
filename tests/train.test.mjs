@@ -43,6 +43,12 @@ for (const [i, [label, patch]] of [['기본값', {}], ...lab.presets].entries())
     const p = { ...defaults(lab), ...patch };
     const fractions = [];
     const r = await runLab(lab, p, 7, new AbortController().signal, f => fractions.push(f));
+    assert.equal(r.G, 72);
+    assert.equal(r.map.length, r.G ** 2);
+    for (const [rows, count, width] of [[r.va, 400, 3], [r.lt, p.ep + 1, 2], [r.lv, p.ep + 1, 2]]) {
+      assert.equal(rows.length, count);
+      assert.ok(rows.every(row => row.length === width && row.every(Number.isFinite)));
+    }
     const ref = original.run(p, 7);
     for (const key of ['m', 'lv', 'lt', 'va', 'G']) assert.deepEqual(r[key], plain(ref[key]), key);
     assert.deepEqual(r.map.map(Math.fround), Array.from(ref.map));

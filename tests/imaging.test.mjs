@@ -131,11 +131,22 @@ for (const lab of [cnr, die]) {
       assert.equal(lab.goal.ok(r.m, r.p), i === 2);
       assert.ok(steps.length > 3 && steps[0] === 0 && steps.at(-1) === 1);
       if (lab === cnr) {
+        assert.deepEqual([r.W, r.H], [96, 60]);
+        for (const a of [r.raw, r.dif]) assert.equal(a.length, r.W * r.H);
+        assert.equal(r.cur.length, 48);
+        r.cur.forEach((point, j) => {
+          assert.equal(point.length, 2);
+          assert.equal(point[0], 30 + 10 * j);
+          assert.ok(point[1] >= 0 && point[1] <= 1);
+          assert.equal(point[1], Math.round(point[1] * 400) / 400);
+        });
         assert.ok(Math.abs(r.m.cnr - [4.80, 4.80, 11.33, 2.36][i]) < 0.015);
         assert.equal(r.m.pod, r.cur[(params.size - 30) / 10][1]);
         assert.ok(r.raw.every(v => Number.isInteger(v) && v >= 0 && v <= 4095));
       } else {
-        assert.equal(r.D.length, 132 * 92);
+        assert.deepEqual([r.W, r.H], [132, 92]);
+        for (const a of [r.A, r.Bb, r.D, r.cls]) assert.equal(a.length, r.W * r.H);
+        assert.ok(r.cls.every(v => [0, 1, 2].includes(v)));
         assert.ok(r.D.every((v, j) => v === r.A[j] - r.Bb[j]));
         assert.equal(r.m.fp > 3, i !== 2);
       }

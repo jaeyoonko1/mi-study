@@ -25,8 +25,8 @@ export function mountBench(root, ctx, n, lab) {
   const initial = defaults(lab);
   let params = state.params[n.id] = { ...initial, ...state.params[n.id] };
   let result = null;
-  let ticket = 0;
-  let timer, controller;
+  let active = null, timer;
+  let isLatest = false;
   let disposed = false;
   root.style.overflow = 'hidden';
   root.innerHTML = `<div class="bench" style="height:100%"><div class="stagev">
@@ -37,7 +37,7 @@ export function mountBench(root, ctx, n, lab) {
     <div class="charts n1">${lab.charts.map((v, i) => figure(v, 'c' + i, true)).join('')}</div>
     <p class="muted">합성 데이터 기준</p>
     <details><summary>이 결과만으로 판단할 수 없는 것</summary><ul>${lab.limits.map(t => `<li>${escape(t)}</li>`).join('')}</ul></details>
-    <p class="muted" data-engine-help hidden>로컬 Python 엔진을 사용하려면 프로젝트 폴더에서 <code>py -3.12 -m engine.mi_lab.server</code>를 실행한 뒤 <code>http://127.0.0.1:8765/</code>을 여세요.</p></div>
+    <p class="muted" data-engine-help hidden>로컬 Python 엔진을 사용하려면 프로젝트 폴더에서 <code>.venv\\Scripts\\python -m engine.mi_lab.server</code>를 실행한 뒤 <code>http://127.0.0.1:8931/</code>을 여세요. 포트를 바꾸려면 명령 끝에 <code>--port 8932</code>을 붙이고 출력된 주소를 여세요.</p></div>
     <aside class="panel" aria-label="실험 조건"><div class="pscroll">
       <div class="pg"><h3>빠른 조건</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${lab.presets.map(([label], i) =>
         `<button class="chip" data-p="${i}">${escape(label)}</button>`).join('')}</div></div>
@@ -96,6 +96,7 @@ export function mountBench(root, ctx, n, lab) {
           const id = button.dataset.engineId;
           if (id === session.engine || !session.caps?.labs.includes(lab.id)) return;
           session.engine = id;
+          cancel();
           update(params);
           syncEngine();
           ctx.sidebar();
@@ -107,7 +108,7 @@ export function mountBench(root, ctx, n, lab) {
     }
   }
 
-  function show() {
+  function show(redraw = false) {
     const { base } = session;
     lab.views.forEach((v, i) => v.d(find('#v' + i), result, base));
     lab.charts.forEach((v, i) => v.d(find('#c' + i), result, base));
@@ -125,74 +126,91 @@ export function mountBench(root, ctx, n, lab) {
         if (current !== previous) comparison.style.color = better ? 'var(--ok)' : 'var(--bad)';
       }
     }
+    if (redraw) return;
     const ok = lab.goal.ok(result.m, result.p);
     find('#goal').classList.toggle('ok', ok);
     status.textContent = ok ? '달성' : '아직 달성하지 못함';
     pinButton.textContent = base ? '기준 해제' : '기준으로 고정';
-    saveButton.disabled = pinButton.disabled = false;
+    saveButton.disabled = pinButton.disabled = !isLatest;
   }
 
   function cancel() {
-    ++ticket;
     clearTimeout(timer);
-    controller?.abort();
-    controller = null;
-    result = null;
+    if (active) {
+      clearTimeout(active.delay);
+      active.controller.abort();
+      active = null;
+    }
   }
 
-  async function calculate(current) {
-    if (current !== ticket) return;
-    controller = new AbortController();
+  function progress(job) {
+    if (active === job && job.long) {
+      status.textContent = `계산 중 ${Math.round(job.fraction * 100)}%`;
+    }
+  }
+
+  async function calculate() {
+    const job = { controller: new AbortController(), params, fraction: 0, long: false };
+    active = job;
+    job.delay = setTimeout(() => {
+      if (active !== job) return;
+      job.long = true;
+      if (params !== job.params) {
+        cancel();
+        calculate();
+      } else {
+        find('#goal').classList.remove('ok');
+        progress(job);
+      }
+    }, 151);
     try {
-      const next = await ctx.execute(session.engine, lab.id, { ...params }, 7, controller.signal, fraction => {
-        if (current === ticket && controller) status.textContent = `계산 중 ${Math.round(fraction * 100)}%`;
+      const next = await ctx.execute(session.engine, lab.id, { ...job.params }, 7, job.controller.signal, fraction => {
+        job.fraction = fraction;
+        progress(job);
       });
-      if (current !== ticket) return;
+      if (active !== job) return;
       result = next;
+      isLatest = job.params === params;
       show();
     } catch (error) {
-      if (current !== ticket) return;
-      result = null;
+      if (active !== job || job.params !== params) return;
+      isLatest = false;
+      find('#goal').classList.remove('ok');
       status.textContent = '계산 실패';
       toast(`실험 계산 실패 · ${error.message}`);
     } finally {
-      if (current === ticket) controller = null;
+      clearTimeout(job.delay);
+      if (active === job) {
+        active = null;
+        if (job.params !== params) calculate();
+      }
     }
   }
 
   function update(next, first = false) {
     if (disposed) return;
-    // 디바운스 대기 중 도착한 이전 결과도 무효화한다.
-    cancel();
-    params = state.params[n.id] = next;
+    // Each input replaces the single pending snapshot. Only the active job may paint.
+    params = state.params[n.id] = { ...next };
+    isLatest = false;
     pinButton.disabled = saveButton.disabled = true;
     pinButton.textContent = session.base ? '기준 해제' : '기준으로 고정';
-    find('#goal').classList.remove('ok');
-    status.textContent = '계산 중 0%';
-    for (const { value, comparison } of metrics) {
-      value.textContent = comparison.textContent = '';
-    }
-    for (const canvas of root.querySelectorAll('canvas')) {
-      const drawing = canvas.getContext('2d');
-      drawing.resetTransform();
-      drawing.clearRect(0, 0, canvas.width, canvas.height);
-    }
     sync();
-    if (first) calculate(ticket);
-    else {
-      ctx.save();
-      timer = setTimeout(calculate, lab.slow ? 110 : 0, ticket);
-    }
+    if (!first) ctx.save();
+    if (active && !lab.slow && !active.long) return;
+    cancel();
+    if (status.textContent.startsWith('계산 중')) status.textContent = '';
+    if (lab.slow && !first) timer = setTimeout(calculate, 110);
+    else calculate();
   }
 
   function pin() {
-    if (!result) return;
+    if (!isLatest || disposed) return;
     session.base = session.base ? null : result;
     show();
   }
 
   function saveRun() {
-    if (!result) return;
+    if (!isLatest || disposed) return;
     addRun(ctx, lab, result);
     toast('실험을 저장했습니다', '기록 보기', () => ctx.go('runs'));
   }
@@ -227,7 +245,7 @@ export function mountBench(root, ctx, n, lab) {
     reset() { update({ ...initial }); },
     redraw() {
       syncEngine();
-      if (result) show();
+      if (result) show(true);
     },
     dispose() {
       disposed = true;

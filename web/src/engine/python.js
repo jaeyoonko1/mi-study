@@ -5,7 +5,7 @@ function protocolError(message) {
 }
 
 export function createPython(token) {
-  if (globalThis.location?.origin !== 'http://127.0.0.1:8765' || !token) return null;
+  if (globalThis.location?.protocol !== 'http:' || location.hostname !== '127.0.0.1' || !token) return null;
 
   async function post(path, body, signal) {
     const response = await fetch(path, {

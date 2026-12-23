@@ -204,3 +204,31 @@ test('실험·모듈·템플릿 오류는 파일과 문제 위치를 밝히고 �
   put('shell/draw.js', 'export function paint() {}\nexport function gray() {}\nexport function plot() {}');
   reject('shell/index.html', template + '<!--APP-->', /APP/);
 });
+
+test('기존 노드에 다른 모양의 실험 파일 하나만 넣어 실제 Worker로 실행한다', { timeout: 60000 }, async t => {
+  const { put, build, output } = fixture(t);
+  put('labs/o_forward.js', read('tests/fixtures/o_forward.js'));
+  put('engine/worker.js', read('web/src/engine/worker.js'));
+  const result = build();
+  assert.equal(result.status, 0, result.stderr);
+  const context = {};
+  runInNewContext(read(output).match(/<script>([\s\S]*?)<\/script>/)[1], context);
+  const { labs, workerBase64 } = context.page;
+  assert.ok(labs.has('o_forward'));
+  const { Worker } = await import('node:worker_threads');
+  const worker = new Worker(`const { parentPort } = require('node:worker_threads');
+    globalThis.self = { postMessage: data => parentPort.postMessage(data) };
+    parentPort.on('message', data => self.onmessage({ data }));
+    ${Buffer.from(workerBase64, 'base64').toString()}`, { eval: true });
+  t.after(() => worker.terminate());
+  const job = crypto.randomUUID();
+  const message = await new Promise((resolve, reject) => {
+    worker.on('error', reject);
+    worker.on('message', msg => {
+      if (msg.type === 'ready') worker.postMessage({ id: 'o_forward', version: 1, params: { x: -3 }, seed: 7, job });
+      else if (msg.type !== 'progress') resolve(msg);
+    });
+  });
+  assert.deepEqual(message, { job, type: 'result', result: { p: { x: -3 }, m: { distance: 3 },
+    W: true, H: 'horizontal', D: { path: [0, -3], seed: 7 }, raw: 'origin', map: ['west', 'east'] } });
+});
