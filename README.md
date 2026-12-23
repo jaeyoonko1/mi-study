@@ -68,7 +68,7 @@ py -3.12 -m venv --system-site-packages .venv
 
 ```powershell
 node web/build.mjs
-node --test "tests/*.test.mjs"
+node --test "tests/**/*.test.mjs"
 .venv\Scripts\python -m pytest -q tests
 ```
 
