@@ -1,0 +1,28 @@
+{
+  "id": "l_basics",
+  "version": 1,
+  "level": "개념 실험",
+  "purpose": "합성 데이터 기준으로 학습률과 배치 크기에 따른 수렴 및 과검 변화를 관찰합니다.",
+  "input": {
+    "features": ["x", "y"],
+    "dtype": "float64",
+    "distribution": "두 반달 좌표에 표준편차 0.2인 독립 정규 잡음을 더합니다.",
+    "labels": {"0": "과검", "1": "결함"},
+    "defect_probability": 0.4
+  },
+  "split": {
+    "method": "wafer는 시드가 다른 두 합성 표본을 뜻합니다. 실제 웨이퍼 데이터는 사용하지 않습니다.",
+    "training": {"seed": 101, "count": "n (40~600)"},
+    "validation": {"seed": 202, "count": 400},
+    "test": null
+  },
+  "model": "2 → hid (tanh) → 1 (sigmoid), BCE, SGD 또는 Adam, 편향을 포함한 L2 감쇠",
+  "seed": 7,
+  "weights": null,
+  "initialization": "실행할 때마다 초기화하고 학습합니다. 사전 학습 가중치와 다운로드가 없습니다.",
+  "limits": [
+    "특징 2개로 만든 합성 데이터입니다. 실제 결함 영상의 성능을 뜻하지 않습니다.",
+    "한 번의 시드 결과입니다. 학습 조건을 비교할 때는 시드를 바꿔 여러 번 확인하세요.",
+    "임계값도 검증 데이터로 골랐으므로 최종 성능은 따로 떼어 둔 시험 데이터로 확인해야 합니다."
+  ]
+}
