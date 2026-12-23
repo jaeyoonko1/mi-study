@@ -255,7 +255,7 @@ export function mountBench(root, ctx, n, lab) {
 }
 
 export function mountCode(root, ctx, n, lab) {
-  const practice = lab ? null : n.practice;
+  const practice = ctx.session.tab === 'practice' ? n.practice : null;
   const code = practice ? practice.code : lab.code({ ...defaults(lab), ...ctx.state.params[n.id] });
   const intro = practice ? `<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
     <h3>바꿔 볼 값</h3><pre>${escape(practice.constants.join('\n'))}</pre>

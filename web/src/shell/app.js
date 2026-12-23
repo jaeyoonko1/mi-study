@@ -23,7 +23,7 @@ const esc = value => String(value).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(
 export function nodeTabs(n, lab) {
   const tabs = [];
   if (lab) tabs.push(['lab', '실험']);
-  else if (n.practice) tabs.push(['practice', '실습']);
+  if (n.practice) tabs.push(['practice', '실습']);
   if (n.lecture || tabs.length) tabs.push(['lecture', '강의']);
   tabs.push(['read', '단계 기준']);
   if (lab) tabs.push(['code', '코드']);

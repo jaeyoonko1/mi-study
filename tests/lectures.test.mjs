@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { lecture } from '../web/lectures.mjs';
 import { nodeTabs } from '../web/src/shell/app.js';
+import { mountCode } from '../web/src/shell/bench.js';
 import { mountLecture } from '../web/src/shell/concept.js';
 
 // The project test command matches only the files immediately under tests/.
-for (const name of readdirSync('web/src/labs').filter(name => name.endsWith('.js'))) {
-  await import('./labs/' + name.slice(0, -3) + '.test.mjs');
+const labTests = readdirSync('web/src/labs').filter(name => name.endsWith('.js'))
+  .map(name => name.slice(0, -3) + '.test.mjs');
+const tests = readdirSync('tests/labs').filter(name => name.endsWith('.test.mjs'));
+for (const name of new Set([...labTests, ...tests])) {
+  await import('./labs/' + name);
 }
 
 const read = id => readFileSync('web/src/content/' + id + '.md', 'utf8').replaceAll('\r\n', '\n');
@@ -96,10 +100,25 @@ test('단계, 보기, 해설과 정답 분산을 검사한다', () => {
 
 test('실험, 실습, 강의만 있는 노드와 빈 노드의 탭 순서', () => {
   const keys = (node, lab) => nodeTabs(node, lab).map(([key]) => key);
+  assert.deepEqual(keys({ practice: {}, lecture: {} }, {}), ['lab', 'practice', 'lecture', 'read', 'code']);
   assert.deepEqual(keys({ lecture: {} }, {}), ['lab', 'lecture', 'read', 'code']);
   assert.deepEqual(keys({ practice: {}, lecture: {} }), ['practice', 'lecture', 'read']);
   assert.deepEqual(keys({ lecture: {} }), ['lecture', 'read']);
   assert.deepEqual(keys({}), ['read']);
+});
+
+test('실험과 실습이 함께 있으면 실습 원문과 현재 조건 코드를 구분한다', () => {
+  const n = { id: 'dual', practice: { code: 'train()', output: '결과', purpose: '학습', constants: ['A = 1'] } };
+  const lab = { groups: [], code: p => 'detect(' + p.cut + ')' };
+  const pre = {}, root = { querySelector: () => pre };
+  const ctx = { session: { tab: 'practice' }, state: { params: { dual: { cut: 7 } } } };
+  mountCode(root, ctx, n, lab);
+  assert.equal(pre.innerHTML, 'train()');
+  assert.match(root.innerHTML, /기대 출력/);
+  ctx.session.tab = 'code';
+  mountCode(root, ctx, n, lab);
+  assert.equal(pre.innerHTML, 'detect(<mark>7</mark>)');
+  assert.doesNotMatch(root.innerHTML, /기대 출력/);
 });
 
 test('30점 정답만 승급을 제안한다. 명시적으로 눌러 저장하고 되돌릴 수 있다', () => {
