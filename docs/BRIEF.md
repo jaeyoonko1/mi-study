@@ -131,3 +131,29 @@ prototype/index.html    시안 원본 (수정 금지)
 추가(2026-12-24): 8790과 8791은 이 PC의 다른 프로그램이 쓰고 있어 기본 포트를 **8931**로 한다. PyTorch는 `.venv`에 있다(전역 numpy·OpenCV 등을 함께 본다). 서버와 pytest는 `.venv\Scripts\python`으로 돌린다.
 
 글꼴(2026-12-24, 사용자 결정): Inter와 JetBrains Mono는 내려받지 않는다. 시스템 글꼴 대체 목록을 그대로 쓴다. 시안과의 줄바꿈 차이는 결함으로 세지 않고, 잘림과 넘침만 확인한다.
+
+## 변경 4 (2026-12-24) — GitHub Pages판
+
+같은 소스에서 정적 공개판을 만든다. `node web/build.mjs`는 지금처럼 `dist/index.html`만 만들고, `node web/build.mjs --pages`는 `site/`만 만든다. 오프라인판의 화면과 동작은 바꾸지 않는다.
+
+### 결과물
+- `site/index.html`, 빈 `site/.nojekyll`, `site/files/<실습 id>.py` 19개, `site/files/mi-lab-python.zip`.
+- ZIP에는 실습 19개, `mi_lab/`의 `__init__.py data.py optics.py samples.py train.py`, 짧은 `README.txt`(실행 방법)만 넣는다. `server.py`는 넣지 않는다. 날짜와 순서를 고정해 다시 빌드해도 바이트가 같아야 한다.
+- 모든 링크는 `files/...` 같은 상대 경로다. `https://<이름>.github.io/<저장소>/` 아래에서 동작한다. 외부 링크도 새로 넣지 않는다.
+- 제목은 `MI 검사 실습`이다. CSP는 지금과 같게 유지하고 외부 요청은 0건이다.
+
+### 다른 화면 문구를 두는 방법
+- 앱 코드에 `if (pages)`를 흩뿌리지 않는다. 판마다 다른 부분을 `web/src/shell/guide.js` 한 모듈로 모으고 Pages용 `web/src/pages/guide.js`와 `web/src/pages/python.js`(항상 `null`을 돌려주는 `createPython`)를 둔다. 빌드가 `--pages`일 때 같은 모듈 이름에 이 파일의 소스를 넣는다.
+- `guide.js`에는 엔진 안내, 왼쪽 아래 엔진 문구, 실습 실행 안내, 코드 탭 안내, 실습 이미지 출처 목록이 들어간다. 오프라인판 문구는 한 글자도 바꾸지 않는다.
+
+### Pages판 화면
+- 왼쪽 아래: `브라우저 엔진 사용 중` 아래에 `단계는 이 브라우저에만 저장`.
+- 실험의 Python 엔진 안내는 보이지 않는다.
+- 실습 탭 첫머리: `이 실습은 내 PC에서 실행합니다`. 이어서 목적, 바꿔 볼 값, 실행 방법(1 코드 파일 내려받기 단추, 2 Python 3.12와 패키지 설치 명령, 3 받은 폴더에서 `python <id>.py`), 코드와 복사 단추, `실행 결과`(저장된 실제 출력, 합성 데이터). PyTorch 실습은 저장된 결과가 어느 장치에서 나왔는지 출력에 있는 그대로 두고, 다른 장치에서는 숫자가 조금 다를 수 있다고 적는다. 실행 단추는 두지 않는다.
+- 코드 탭: `mi_lab`을 import하는 코드에는 ZIP 내려받기 단추와 `mi_lab 폴더 옆에서 실행합니다`를, 나머지에는 필요한 패키지만 적는다. 패키지 이름은 코드의 import에서 찾는다(numpy, scipy, cv2→opencv-python, torch).
+- 내려받기는 `<a class="btn" href="files/..." download>`로 만들고 키보드 초점과 390 px 폭을 확인한다.
+- 실습 이미지: `합성 결함`과 `내 폴더`만 보인다. `이미지는 이 브라우저 안에서만 열리고 전송되지 않습니다`를 적는다.
+- 결과물에 `127.0.0.1`, `.venv`, `C:\`, `저장소 루트`, 사용자 이름, `server`로 연결하는 코드가 남지 않는다.
+
+### 시험
+- `tests/pages.test.mjs`: 위 결과물 목록, 상대 경로, 금지 문자열, CSP 해시, ZIP 내용과 재현성, 실습 19개 파일이 원본과 같은지 확인한다. 기존 시험은 약하게 고치지 않는다.
