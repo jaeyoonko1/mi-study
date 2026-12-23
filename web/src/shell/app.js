@@ -1,5 +1,5 @@
 import { mountHome } from './home.js';
-import { mountConcept } from './concept.js';
+import { mountConcept, mountLecture } from './concept.js';
 import { path, average, bar, mountLevel } from './levels.js';
 import { mountBench, mountCode } from './bench.js';
 import { mountRuns } from './runs.js';
@@ -19,7 +19,16 @@ const icons = {
 };
 const icon = key => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${icons[key]}</svg>`;
 const esc = value => String(value).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const tabs = [['lab', '실험'], ['read', '단계 기준'], ['code', '코드']];
+
+export function nodeTabs(n, lab) {
+  const tabs = [];
+  if (lab) tabs.push(['lab', '실험']);
+  else if (n.practice) tabs.push(['practice', '실습']);
+  if (n.lecture || tabs.length) tabs.push(['lecture', '강의']);
+  tabs.push(['read', '단계 기준']);
+  if (lab) tabs.push(['code', '코드']);
+  return tabs;
+}
 
 export function startApp({ nodes, course, labs, workerBase64 }) {
   const byId = new Map(nodes.map(n => [n.id, n]));
@@ -105,17 +114,19 @@ export function startApp({ nodes, course, labs, workerBase64 }) {
 
   function mountNode(n) {
     const lab = labs.get(n.id);
+    const tabs = nodeTabs(n, lab);
+    if (!tabs.some(([key]) => session.tab === key)) session.tab = tabs[0][0];
     const i = nodes.indexOf(n);
     const sub = lab ? lab.why : STAGES[n.st] + ' · ' + (n.tier === 'core' ? '필수' : n.tier + ' 과정');
     const head = `<header class="lhead"><div class="row"><div><h1>${esc(n.ko)}</h1><p class="sub">${esc(sub)}</p></div>
       <button class="btn sm quiet" id="pv" aria-label="이전 노드" ${i ? '' : 'disabled'}>${icon('l')}</button>
       <button class="btn sm quiet" id="nx" aria-label="다음 노드" ${i < nodes.length - 1 ? '' : 'disabled'}>${icon('r')}</button></div>
       <div class="row lvrow"><span class="muted">내 단계</span><div style="display:contents"></div></div>
-      ${lab ? `<div class="tabs" role="tablist">${tabs.map(([key, title]) =>
-        `<button role="tab" data-tab="${key}" aria-selected="${session.tab === key}">${title}</button>`).join('')}
-        <span class="fid">시뮬레이션 수준 <b>${esc(lab.level)}</b></span></div>` : '<div style="height:16px"></div>'}</header>`;
-    main.innerHTML = lab ? `<div class="lab">${head}<div id="body" style="min-height:0;overflow:auto"></div></div>`
-      : head + '<div id="body"></div>';
+      <div class="tabs" role="tablist" aria-label="학습 내용">${tabs.map(([key, title]) =>
+        `<button role="tab" id="tab-${key}" data-tab="${key}" aria-controls="body" aria-selected="${session.tab === key}">${title}</button>`).join('')}
+        ${lab ? `<span class="fid">시뮬레이션 수준 <b>${esc(lab.level)}</b></span>` : ''}
+        ${tabs.length === 1 ? '<span class="muted">강의 준비 중</span>' : ''}</div></header>`;
+    main.innerHTML = `<div class="lab">${head}<div id="body" role="tabpanel" aria-labelledby="tab-${session.tab}" style="min-height:0;overflow:auto"></div></div>`;
     main.querySelector('#pv').onclick = () => go(nodes[i - 1].id);
     main.querySelector('#nx').onclick = () => go(nodes[i + 1].id);
     mountLevel(main.querySelector('.lvrow > div'), ctx, n);
@@ -123,11 +134,21 @@ export function startApp({ nodes, course, labs, workerBase64 }) {
       button.onclick = () => {
         session.tab = button.dataset.tab;
         refresh();
+        main.querySelector('[aria-selected=true][data-tab]').focus({ preventScroll: true });
+      };
+      button.onkeydown = event => {
+        const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (!offset) return;
+        event.preventDefault();
+        const index = tabs.findIndex(([key]) => key === button.dataset.tab);
+        const next = tabs[(index + offset + tabs.length) % tabs.length][0];
+        main.querySelector('#tab-' + next).click();
       };
     }
     const body = main.querySelector('#body');
-    if (!lab || session.tab === 'read') return mountConcept(body, ctx, n, 'page');
-    if (session.tab === 'code') return mountCode(body, ctx, n, lab);
+    if (session.tab === 'read') return mountConcept(body, ctx, n, 'page');
+    if (session.tab === 'lecture') return mountLecture(body, ctx, n);
+    if (session.tab === 'code' || session.tab === 'practice') return mountCode(body, ctx, n, lab);
     return mountBench(body, ctx, n, lab);
   }
 
@@ -150,7 +171,7 @@ export function startApp({ nodes, course, labs, workerBase64 }) {
     palette.classList.remove('on');
     if (!same) {
       session.base = null;
-      if (node && !byId.has(current)) session.tab = 'lab';
+      if (node) session.tab = nodeTabs(node, labs.get(node.id))[0][0];
     }
     current = target;
     if (node) {

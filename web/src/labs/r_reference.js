@@ -243,7 +243,7 @@ n, label, stats, center = cv2.connectedComponentsWithStats(mask, connectivity=8)
 defects = [i for i in range(1, n)
            if stats[i, cv2.CC_STAT_AREA] >= ${p.ar}]
 cls, tp, fp = classify(diff, th=${p.th}, ar=${p.ar})
-print(f"TP {tp}, FP {fp}, RMS {np.sqrt(np.mean(diff**2)):.2f} DN")`,
+print(f"합성 데이터 · 찾은 실제 결함 (TP) {tp}, 과검 (FP) {fp}, 차영상 잔차 (RMS) {np.sqrt(np.mean(diff**2)):.2f} DN")`,
     limits:['회전, 배율, 국소 왜곡은 넣지 않고 평행이동만 다룹니다.',
       '기준 다이에는 결함이 없다고 가정합니다. 실제로는 세 다이를 비교해 어느 쪽 결함인지 가립니다.',
       '과검 개수는 이 작은 영상에만 해당하며 웨이퍼 전체 과검률이 아닙니다.']

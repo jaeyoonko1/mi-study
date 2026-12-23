@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Script } from 'node:vm';
+import { lecture } from './lectures.mjs';
 
 const root = join(import.meta.dirname, '..');
 const src = join(root, 'web/src');
@@ -16,9 +17,11 @@ function requireField(ok, path, reason) {
 }
 
 function readNodes(course) {
+  const prototype = readFileSync(join(root, 'prototype/index.html'), 'utf8').replaceAll('\r\n', '\n');
+  const raw = JSON.parse(prototype.match(/const RAW=(\[[\s\S]*?\n\]);/)[1]);
   const nodes = list('content', '.md').map(name => {
     const file = 'content/' + name;
-    const match = read(file).match(/^---\n(.+)\n---\n\n\x60{3}json\n([\s\S]+)\n\x60{3}\n?$/);
+    const match = read(file).match(/^---\n(.+)\n---\n\n\x60{3}json\n([\s\S]+?)\n\x60{3}(?:\n|$)([\s\S]*)$/);
     requireField(match, file, '앞머리와 JSON 본문 필요');
     let meta, topics;
     try {
@@ -34,7 +37,15 @@ function readNodes(course) {
     requireField(Array.isArray(topics) && topics.length, file, '주제 배열 필요');
     topics.forEach((row, i) => requireField(Array.isArray(row) && row.length === 10 &&
       row.every(v => typeof v === 'string'), file + ' src[' + i + ']', '문자열 10개 필요'));
-    return { ...meta, src: topics };
+    const order = meta.order;
+    const [id, ko, st, tier, pre, rec, original] = raw[order] ?? [];
+    requireField(match[1] === JSON.stringify({ order, id, ko, st, tier, pre, rec }) &&
+      match[2] === JSON.stringify(original, null, 2), file, '시안 RAW와 앞머리 또는 JSON 불일치');
+    try {
+      return { ...meta, src: topics, lecture: lecture(match[3], topics) };
+    } catch (cause) {
+      throw new Error('web/src/' + file + ': ' + cause.message, { cause });
+    }
   }).sort((a, b) => a.order - b.order);
   const ids = new Set(nodes.map(n => n.id));
   requireField(ids.size === 75 && nodes.length === 75, 'content', '노드 75개 필요');
@@ -46,6 +57,41 @@ function readNodes(course) {
     }
   });
   return nodes;
+}
+
+function torchOutput(file) {
+  const python = join(root, '.venv/Scripts/python.exe');
+  const local = existsSync(python);
+  const run = spawnSync(local ? python : 'py', [
+    ...(local ? [] : ['-3.12']), '-B', '-X', 'utf8', '-c',
+    'import importlib.util, runpy, sys\n' +
+    'if importlib.util.find_spec("torch") is None: sys.exit(77)\n' +
+    'runpy.run_path(sys.argv[1], run_name="__main__")', join(src, file)
+  ], { encoding: 'utf8', timeout: 30000 });
+  if (run.status === 77) return null;
+  requireField(run.status === 0, file, run.error?.message || run.stderr || 'PyTorch 실행 실패');
+  return run.stdout.replaceAll('\r\n', '\n');
+}
+
+function readPractices(nodes) {
+  const outputs = new Set(list('practice', '.txt'));
+  for (const name of list('practice', '.py')) {
+    const file = 'practice/' + name;
+    const node = nodes.find(n => n.id + '.py' === name);
+    requireField(node, file, '알 수 없는 노드');
+    const code = read(file);
+    const torch = code.startsWith('# requires: torch\n');
+    const expected = node.id + '.txt';
+    const saved = outputs.delete(expected) ? read('practice/' + expected) : '';
+    const output = torch ? torchOutput(file) : saved;
+    requireField(output === null || output.trim(), file, expected + ' 기대 출력 필요');
+    requireField(!torch || output === null || !saved || output === saved, file, expected + ' 실행 결과 불일치');
+    const purpose = code.match(/^"""(.+?)"""$/m)?.[1] ?? node.src[0][2];
+    const constants = code.match(/^[A-Z][A-Z_0-9]*\s*=.+$/gm) ?? [];
+    requireField(constants.length, file, '바꿔 볼 상수 필요');
+    node.practice = { purpose, constants, code, output, torch };
+  }
+  for (const name of outputs) requireField(false, 'practice/' + name, '실습 .py 필요');
 }
 
 const header = /(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
@@ -196,6 +242,7 @@ function render(template, css, schema, app) {
 async function build() {
   const course = JSON.parse(read('course.json'));
   const nodes = readNodes(course);
+  readPractices(nodes);
   const labFiles = list('labs', '.js').map(name => 'labs/' + name);
   const common = ['contract.js', 'shell/draw.js', ...labFiles];
   const worker = bundle([...common, 'engine/worker.js'], labFiles, nodes.map(({ id }) => ({ id })),
@@ -219,7 +266,10 @@ async function build() {
   } finally {
     rmSync(temp, { force: true });
   }
-  console.log('dist/index.html · 노드 ' + nodes.length + '개 · 실험 ' + schema.length + '개');
+  const practices = nodes.filter(n => n.practice);
+  console.log('강의 ' + nodes.filter(n => n.lecture).length + '/' + nodes.length +
+    ' · 실험 ' + schema.length + ' · 코드 실습 ' + practices.length +
+    ' · 미검증 ' + practices.filter(n => !n.practice.output).length);
 }
 
 await build();

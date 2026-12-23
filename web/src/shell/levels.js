@@ -33,7 +33,7 @@ export function bar(state, id) {
   return `<span class="lv" title="${value}점">${ticks}</span>`;
 }
 
-function setLv(ctx, n, value) {
+export function setLv(ctx, n, value) {
   const previous = level(ctx.state, n.id);
   if (previous === value) return;
 

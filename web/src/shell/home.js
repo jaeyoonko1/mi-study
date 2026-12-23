@@ -103,6 +103,10 @@ function table(ctx, active) {
   return `<div id="cv" class="tbl"><table><thead><tr><th>노드</th>${headings}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+function materials(n, labs) {
+  return [labs.has(n.id) && '실험', n.practice && '실습', n.lecture && '강의'].filter(Boolean).join(' · ');
+}
+
 function hierarchy(ctx, g, mine, active) {
   const { course, nodes, state, labs } = ctx;
   const bands = g.bands.map(b =>
@@ -116,7 +120,7 @@ function hierarchy(ctx, g, mine, active) {
   const cards = nodes.map(n => {
     const p = g.pos[n.id], v = level(state, n.id);
     return `<button class="card l${v} ${mine.has(n.id) ? '' : 'off'}" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px">` +
-      `<span class="t">${esc(n.ko)}</span><span class="b">${bar(state, n.id)}<span class="num">${v || ''}</span>${labs.has(n.id) ? '<em>실험</em>' : ''}</span></button>`;
+      `<span class="t">${esc(n.ko)}</span><span class="b">${bar(state, n.id)}<span class="num">${v || ''}</span><em>${materials(n, labs)}</em></span></button>`;
   }).join('');
   return `<div id="cv" tabindex="-1"><div id="fit"><div id="world" style="width:${RM.W}px;height:${g.H}px">
     <svg id="edges" width="${RM.W}" height="${g.H}" aria-hidden="true"></svg><div class="root">반도체 MI 검사</div>
@@ -157,7 +161,7 @@ function panel(ctx, n, following) {
   return `<div class="ihead"><div><p class="muted">${course.STAGES[n.st]} · ${tier}${recommended}</p><h2>${esc(n.ko)}</h2></div><button class="btn sm quiet" id="ix" aria-label="닫기">닫기</button></div>
     <div class="ibody"><div data-level></div><div data-concept></div>
     ${relations('pre', '먼저 배울 것', n.pre)}${relations('nxt', '이어지는 것', following)}</div>
-    <div class="pfoot"><button class="btn pri" data-go="${n.id}">${labs.has(n.id) ? '실험 열기' : '노드 열기'}</button></div>`;
+    <div class="pfoot"><button class="btn pri" data-go="${n.id}">${materials(n, labs) || '노드'} 열기</button></div>`;
 }
 
 function mountViewport(road, g, state, session, signal) {

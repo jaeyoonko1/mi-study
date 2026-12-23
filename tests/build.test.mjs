@@ -17,7 +17,7 @@ test('75개 Markdown을 순서대로 복원한 7열과 주제 147개가 새 시�
   assert.ok(existsSync(dir), dir);
   const rows = [];
   for (const name of readdirSync(dir).filter(name => name.endsWith('.md'))) {
-    const match = read(join(dir, name)).match(/^---\n(.+)\n---\n\n\x60{3}json\n([\s\S]+)\n\x60{3}\n?$/);
+    const match = read(join(dir, name)).match(/^---\n(.+)\n---\n\n\x60{3}json\n([\s\S]+?)\n\x60{3}(?:\n|$)/);
     assert.ok(match, name);
     const { order, id, ko, st, tier, pre, rec, ...extra } = JSON.parse(match[1]);
     assert.deepEqual(extra, {});
@@ -78,10 +78,11 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = file => join(root, file);
   const put = (file, source) => writeFileSync(path('web/src/' + file), source);
-  for (const name of ['build.mjs', 'subset.py', 'src/contract.js', 'src/course.json',
-    'src/content', 'fonts/NotoSansKR-OFL.txt']) {
+  for (const name of ['build.mjs', 'lectures.mjs', 'subset.py', 'src/contract.js', 'src/course.json',
+    'src/content', 'src/practice', 'fonts/NotoSansKR-OFL.txt']) {
     cpSync('web/' + name, path('web/' + name), { recursive: true });
   }
+  cpSync('prototype/index.html', path('prototype/index.html'));
   for (const dir of ['labs', 'shell', 'engine']) mkdirSync(path('web/src/' + dir));
   put('shell/index.html', template);
   put('shell/style.css', 'body{font-family:"Noto Sans KR"}');
@@ -128,6 +129,12 @@ test('독립 빌드가 자동 등록·페이지·Worker·스키마·CSP·실제 
   const context = {};
   runInNewContext(script, context);
   const { nodes, course, labs, workerBase64, label } = context.page;
+  const count = nodes.filter(n => n.lecture).length;
+  const practices = nodes.filter(n => n.practice);
+  assert.ok(result.stdout.includes('강의 ' + count + '/75 · 실험 2 · 코드 실습 ' + practices.length +
+    ' · 미검증 ' + practices.filter(n => !n.practice.output).length));
+  assert.ok(nodes.find(n => n.id === 'e_split').practice.output.includes('웨이퍼'));
+  assert.match(nodes.find(n => n.id === 'o_cnr').lecture.html, /중심 CNR/);
   assert.equal(label, '한글');
   assert.deepEqual(structuredClone(nodes).map(n => [n.id, n.ko, n.st, n.tier, n.pre, n.rec, n.src]), raw);
   assert.deepEqual(structuredClone(course), JSON.parse(read('web/src/course.json')));
@@ -188,6 +195,14 @@ test('실험·모듈·템플릿 오류는 파일과 문제 위치를 밝히고 �
     assert.match(result.stderr, error);
     assert.equal(read(output), 'previous');
   }
+  const content = 'content/o_cnr.md';
+  const original = read('web/src/' + content);
+  reject(content, original.replace('## 실습 안내', ''), /실습 안내/);
+  reject(content, original.replace(/viewBox="[^"]+"/, 'viewBox="0 0 421 300"'), /svg.*viewBox.*420/);
+  reject(content, original.replace(/font-size="[^"]+"/, 'font-size="13"'), /svg.*font-size.*14/);
+  reject(content, original.replace('"order":14', '"order": 14'), /RAW/);
+  reject(content, original.replace('광자 때문', '빛 때문'), /RAW/);
+  put(content, original);
   reject(file, lab.replace('version: 1,', ''), /version/);
   reject(file, lab.replace('step:', 'stepp:'), /groups\[0\]\.c\[0\]\.stepp/);
   reject(file, lab.replace('d: 0', 'd: 9'), /groups\[0\]\.c\[0\]\.d/);

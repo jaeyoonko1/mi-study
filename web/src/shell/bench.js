@@ -255,12 +255,20 @@ export function mountBench(root, ctx, n, lab) {
 }
 
 export function mountCode(root, ctx, n, lab) {
-  const code = lab.code({ ...defaults(lab), ...ctx.state.params[n.id] });
-  root.innerHTML = `<div class="wrap" style="max-width:900px"><div class="codebar">
-    <span>실험 탭의 현재 값이 그대로 들어갑니다. 로컬 패키지 mi_lab을 기준으로 한 코드입니다.</span>
+  const practice = lab ? null : n.practice;
+  const code = practice ? practice.code : lab.code({ ...defaults(lab), ...ctx.state.params[n.id] });
+  const intro = practice ? `<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
+    <h3>바꿔 볼 값</h3><pre>${escape(practice.constants.join('\n'))}</pre>
+    <h3>실행 명령</h3><p>저장소 루트에서 실행하세요.</p>
+    <pre>.venv\\Scripts\\python web/src/practice/${escape(n.id)}.py</pre>` : '';
+  const result = !practice ? '' : practice.output
+    ? `<h3>기대 출력</h3><pre>${escape(practice.output)}</pre>` : '<p>미검증 — PyTorch 설치 전</p>';
+  root.innerHTML = `<div class="wrap ${practice ? 'lecture' : ''}">${intro}<div class="codebar">
+    <span>${practice ? '합성 데이터 · Python' + (practice.torch ? ' · PyTorch' : '') :
+      '실험 탭의 현재 값이 그대로 들어갑니다. 로컬 패키지 mi_lab을 기준으로 한 코드입니다.'}</span>
     <button class="btn sm" id="cp"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>복사</button>
-    </div><pre></pre></div>`;
-  const pre = root.querySelector('pre');
+    </div><pre class="source"></pre>${result}</div>`;
+  const pre = root.querySelector('.source');
   pre.innerHTML = escape(code).replace(/(?<![\w&#])(-?\d+\.?\d*(?:e-?\d+)?)(?![\w;]|\*)/g, '<mark>$1</mark>');
   let disposed = false;
   root.querySelector('#cp').onclick = async () => {

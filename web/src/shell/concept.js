@@ -1,4 +1,4 @@
-import { level, bar } from './levels.js';
+import { level, bar, setLv } from './levels.js';
 
 const esc = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -45,7 +45,7 @@ export function mountConcept(root, ctx, n, mode) {
       return;
     }
     const following = ctx.nodes.filter(m => m.pre.includes(n.id)).map(m => m.id);
-    const notice = ctx.labs.has(n.id) ? '' :
+    const notice = ctx.labs.has(n.id) || n.practice || n.lecture ? '' :
       '<p class="muted">이 노드의 실험은 아직 없습니다. 실험 파일을 추가하면 실험 탭이 생깁니다.</p>';
     root.innerHTML = `<div class="wrap read">${content}` +
       `<div class="two"><section><h2>자주 하는 실수</h2><p>${esc(t[8])}</p></section><section><h2>키워드</h2><p class="kw">${esc(t[9])}</p></section></div>` +
@@ -61,4 +61,33 @@ export function mountConcept(root, ctx, n, mode) {
     render();
   };
   return { dispose() { root.onclick = null; } };
+}
+
+export function mountLecture(root, ctx, n) {
+  if (!n.lecture) {
+    root.innerHTML = '<p class="wrap muted">강의 준비 중</p>';
+    return { dispose() {} };
+  }
+  const { html, quiz } = n.lecture;
+  root.innerHTML = `<article class="wrap lecture">${html}</article>`;
+  root.querySelector('.quiz').innerHTML = quiz.map(({ lv, q, choices }, i) =>
+    `<fieldset><legend><b>${lv}점</b> ${esc(q)}</legend>` +
+    choices.map((choice, j) => `<label><input type="radio" name="quiz-${i}" value="${j}">${esc(choice)}</label>`).join('') +
+    '<p role="status"></p><button class="btn sm" hidden>30점으로 올릴까요?</button></fieldset>'
+  ).join('');
+  root.querySelectorAll('fieldset').forEach((group, i) => {
+    const item = quiz[i];
+    const offer = group.querySelector('button');
+    group.onchange = event => {
+      const correct = Number(event.target.value) === item.a;
+      const answer = group.querySelector('[role=status]');
+      answer.className = correct ? 'correct' : 'wrong';
+      answer.textContent = (correct ? '정답입니다. ' : '오답입니다. ') + item.why;
+      offer.hidden = !(correct && item.lv === 30 && level(ctx.state, n.id) < 30);
+    };
+    offer.onclick = () => {
+      if (!offer.hidden && level(ctx.state, n.id) < 30) setLv(ctx, n, 30);
+    };
+  });
+  return { dispose() { root.replaceChildren(); } };
 }

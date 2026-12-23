@@ -195,7 +195,9 @@ sigma = np.sqrt(background + 6**2 + 1 / (12 * 0.12**2))
 detected = np.abs((img.raw - 0.12 * background) / (0.12 * sigma)) > ${p.k}
 
 rate, ci = pod(img.config, size_nm=${p.size}, trials=400, k=${p.k})
-print(f"POD {rate:.1%}, 95% CI {ci[0]:.1%} ~ {ci[1]:.1%}")`,
+center, bg = np.clip(0.12 * np.array([img.mean_e[30, 48], background]), 0, 4095)
+print(f"합성 데이터 · 중심 CNR {abs(center - bg) / img.config.sigma_dn:.1f}")
+print(f"검출률 (POD) {rate:.2%}, 95% CI {ci[0]:.2%} ~ {ci[1]:.2%}")`,
     limits:['반사율과 산란 세기는 설명용 값입니다. 실제 막질과 결함 재료에서는 결과가 달라집니다.',
       '디지털 게인은 신호와 노이즈를 함께 키우므로 CNR을 바꾸지 않습니다. 센서의 아날로그 게인은 다르게 동작할 수 있습니다.',
       '배경 패턴, 스페클, 정합 오차가 없는 이상적인 웨이퍼입니다. 이 결과로 장비 사양을 정할 수 없습니다.']

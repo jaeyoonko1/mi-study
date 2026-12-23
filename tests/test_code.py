@@ -10,14 +10,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE = """
+import { readdirSync } from 'node:fs';
 import { defaults } from './web/src/contract.js';
 const cases = [];
-for (const id of ['o_cnr', 'r_reference', 'l_basics']) {
+for (const file of readdirSync('web/src/labs').filter(name => name.endsWith('.js'))) {
+  const id = file.slice(0, -3);
   const { register } = await import('./web/src/labs/' + id + '.js');
   const lab = register({});
-  for (const [label, patch] of [['기본값', {}], ...lab.presets]) {
+  for (const [index, [label, patch]] of [['기본값', {}], ...lab.presets].entries()) {
     const p = { ...defaults(lab), ...patch };
-    cases.push({ id, label, p, code: lab.code(p) });
+    cases.push({ id, label, index, p, code: lab.code(p), metrics: lab.mets.map(m => m[1]) });
   }
 }
 console.log(JSON.stringify(cases));
@@ -41,6 +43,7 @@ if lab == 'o_cnr':
     np.testing.assert_array_equal(scope['detected'], mask)
     rate, ci = scope['rate'], scope['ci']
     assert ci[0] <= rate == expected['m']['pod'] <= ci[1]
+    assert abs(scope['center'] - scope['bg']) / image.config.sigma_dn == expected['m']['cnr']
     assert (p['size'] <= 100 and rate >= 0.9) == (p['mode'] == 'DF')
 elif lab == 'r_reference':
     expected = samples.simulate(p, 7)
@@ -50,8 +53,10 @@ elif lab == 'r_reference':
     assert (tp, fp) == (expected['m']['tp'], expected['m']['fp'])
     assert len(scope['defects']) == tp + fp
     assert (tp == 3 and fp <= 3) == (p['dx'] == 0.05)
-else:
+elif lab == 'l_basics':
     assert scope['device'] == train.device() == scope['valid'].device.type
+    if scope['device'] == 'cuda':
+        assert scope['torch'].cuda.max_memory_reserved() <= 2 * 1024**3
     assert tuple(scope['valid'].shape) == (400, 3)
     assert tuple(scope['train'].shape) == (p['n'], 3)
     expected = train.run(p, 7, lambda _: None, lambda: False)
@@ -62,29 +67,24 @@ else:
 """
 
 
-@pytest.fixture(scope="module")
 def snippets():
-    cases = json.loads(subprocess.check_output(
+    return json.loads(subprocess.check_output(
         ["node", "--input-type=module", "-e", NODE], cwd=ROOT, timeout=15
     ))
-    grouped = {lab: [case for case in cases if case["id"] == lab]
-               for lab in ("o_cnr", "r_reference", "l_basics")}
-    assert list(map(len, grouped.values())) == [4, 4, 5]
-    return grouped
 
 
-@pytest.mark.parametrize("lab,index", [(lab, i) for lab, count in
-                         (("o_cnr", 4), ("r_reference", 4), ("l_basics", 5)) for i in range(count)])
-def test_code_tab(snippets, lab, index):
-    case = snippets[lab][index]
+@pytest.mark.parametrize("case", snippets(), ids=lambda case: f"{case['id']}-{case['index']}")
+def test_code_tab(case):
+    lab, index = case["id"], case["index"]
     compile(case["code"], "<code-tab>", "exec")
-    if lab == "l_basics" and importlib.util.find_spec("torch") is None:
+    if "import torch" in case["code"] and importlib.util.find_spec("torch") is None:
         pytest.skip("PyTorch 미설치")
     run = subprocess.run(
         [sys.executable, "-X", "utf8", "-c", CHECK, lab, json.dumps(case["p"]), str(index)],
         input=case["code"], cwd=ROOT / "engine", capture_output=True, encoding="utf-8", timeout=180
     )
     assert run.returncode == 0, (case["label"], run.stderr)
+    assert any(name in run.stdout for name in case["metrics"]), run.stdout
     for word in {"o_cnr": ("POD", "95% CI"), "r_reference": ("TP", "FP", "RMS"),
-                 "l_basics": ("합성 데이터 기준", "Capture", "검출 중 과검 비율")}[lab]:
+                 "l_basics": ("합성 데이터 기준", "Capture", "검출 중 과검 비율")}.get(lab, ()):
         assert word in run.stdout

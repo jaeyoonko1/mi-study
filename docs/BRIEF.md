@@ -129,3 +129,5 @@ prototype/index.html    시안 원본 (수정 금지)
 - 고정폭 글꼴의 대체 순서를 `"JetBrains Mono",Consolas,"Noto Sans KR",monospace`로 통일한다. 지금은 안내 명령이 한글 윈도우의 거친 글꼴로 나온다.
 
 추가(2026-12-24): 8790과 8791은 이 PC의 다른 프로그램이 쓰고 있어 기본 포트를 **8931**로 한다. PyTorch는 `.venv`에 있다(전역 numpy·OpenCV 등을 함께 본다). 서버와 pytest는 `.venv\Scripts\python`으로 돌린다.
+
+글꼴(2026-12-24, 사용자 결정): Inter와 JetBrains Mono는 내려받지 않는다. 시스템 글꼴 대체 목록을 그대로 쓴다. 시안과의 줄바꿈 차이는 결함으로 세지 않고, 잘림과 넘침만 확인한다.
