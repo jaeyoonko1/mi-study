@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MI 검사 실습 웹 시안</title>
+<meta name="claude:search" content="반도체 MI 검사 커리큘럼 75개 노드를 웨이퍼 지도와 목록으로 보고, 조명·광학·정합·학습 조건을 직접 바꿔 보는 교육 웹 시안. 검출 한계, Die-to-Die, 학습률 실험이 동작한다. interactive semiconductor inspection course prototype.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono&family=Noto+Sans+KR:wght@400..700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--side:#f6f6f8;--raise:#fff;--fill:#f0f0f3;--line:#e4e4e9;--line2:#d3d3da;--ink:#17181c;--ink2:#44464e;--ink3:#686b75;--acc:#1f5eff;--acc-ink:#fff;--acc-soft:#e9efff;--acc-t:#1a50dc;--bad:#c62b2b;--warn:#9a5b00;--ok:#16764a;--shadow:0 12px 40px rgba(20,22,30,.16),0 2px 6px rgba(20,22,30,.08);--w1:#dfe5f3;--w2:#efe3ee;--w3:#dcefeb;--die:#fff}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e0f12;--side:#121317;--raise:#1a1c21;--fill:#1d1f25;--line:#25272e;--line2:#363942;--ink:#ecedf0;--ink2:#b9bcc5;--ink3:#8e929d;--acc:#4c82ff;--acc-ink:#fff;--acc-soft:#1a2747;--acc-t:#8fb0ff;--bad:#ff8078;--warn:#eab05a;--ok:#5fcf9a;--shadow:0 16px 48px rgba(0,0,0,.55),0 0 0 1px #2c2f37;--w1:#24304d;--w2:#3a2a42;--w3:#1d3d3c;--die:#15171c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,"Noto Sans KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.006em;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+kbd{font:500 11px/1 Inter,sans-serif;color:var(--ink3);border:1px solid var(--line2);border-radius:4px;padding:2px 5px}
+#app{display:grid;grid-template-columns:236px minmax(0,1fr);height:100%}
+/* sidebar */
+#side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px 10px;overflow:hidden}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:14px;padding:2px 8px 12px}
+.brand svg{width:22px;height:22px}
+.find{display:flex;align-items:center;gap:8px;height:32px;width:100%;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink3);margin-bottom:10px}
+.find kbd{margin-left:auto}.find:hover{border-color:var(--line2)}
+.nav{display:flex;align-items:center;gap:9px;height:32px;width:100%;padding:0 8px;border-radius:7px;color:var(--ink2)}
+.nav:hover{background:var(--fill)}.nav[aria-current=page]{background:var(--acc-soft);color:var(--acc-t);font-weight:550}
+.nav .num{margin-left:auto;color:var(--ink3);font-size:12px}
+.outline{flex:1;overflow:auto;margin:12px -4px 8px;padding:10px 4px 0;border-top:1px solid var(--line)}
+.outline h3{font-size:12px;font-weight:600;color:var(--ink3);padding:0 8px 6px}
+.outline .nav{height:auto;min-height:30px;padding:5px 8px;font-size:13px;line-height:1.35}
+.foot{border-top:1px solid var(--line);padding-top:8px}
+.engine{font-size:12px;color:var(--ink3);padding:2px 8px 8px;display:flex;gap:8px;line-height:1.45}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);margin-top:5px;flex:none}
+/* ring */
+.ring{width:14px;height:14px;flex:none;border-radius:50%;border:1.6px solid var(--line2);display:inline-block;position:relative}
+.ring.now{border-color:var(--acc)}.ring.now::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--acc)}
+.ring.done{border-color:var(--acc);background:var(--acc)}
+.ring.done::after{content:"";position:absolute;left:3.4px;top:1px;width:3px;height:6px;border:solid var(--acc-ink);border-width:0 1.6px 1.6px 0;transform:rotate(42deg)}
+/* main */
+main{overflow:auto;position:relative}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 32px 56px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-weight:550;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{background:var(--fill)}.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.pri:hover{filter:brightness(1.07)}
+.btn.sm{height:28px;padding:0 10px;font-size:13px}.btn.quiet{border-color:transparent;background:none;color:var(--ink2)}.btn.quiet:hover{background:var(--fill)}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:36px;align-items:center;padding-bottom:26px}
+.hero h1{font-size:30px;line-height:1.25;letter-spacing:-.025em;font-weight:680;margin:6px 0 10px}
+.hero .k{color:var(--ink3)}.hero p{color:var(--ink2);max-width:52ch;font-size:15px}
+.hero .act{display:flex;align-items:center;gap:12px;margin:20px 0 0;flex-wrap:wrap}
+.stat{display:flex;gap:6px;flex-wrap:wrap;margin-top:28px}.hero .stat p{width:100%;font-size:13px;color:var(--ink3);margin-bottom:2px}.stage{scroll-margin-top:54px}
+#wafer{width:100%;display:block;overflow:visible}
+#wafer .d{fill:var(--die);fill-opacity:.72;stroke:var(--line2);stroke-width:.7;cursor:pointer;transition:fill .15s,fill-opacity .15s}
+#wafer .d.done{fill:var(--acc);fill-opacity:1;stroke:var(--acc)}#wafer .d.now{fill:var(--acc-soft);fill-opacity:1;stroke:var(--acc);stroke-width:2}
+#wafer .d.off{fill-opacity:.18}#wafer .d:hover,#wafer .d.hi{stroke:var(--ink);stroke-width:2}
+.cap{font-size:13px;color:var(--ink3);text-align:center;min-height:21px;margin-top:8px}
+.tracks{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tracks>span{color:var(--ink3);font-size:13px;margin-right:4px}
+.chip{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line2);color:var(--ink2);font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.chip:hover{border-color:var(--ink3)}.chip[aria-pressed=true]{background:var(--acc-soft);border-color:transparent;color:var(--acc-t);font-weight:550}
+.chip[disabled]{background:var(--fill);border-color:transparent;color:var(--ink);cursor:default}
+.tracks .btn{margin-left:auto}
+.stage{display:grid;grid-template-columns:176px minmax(0,1fr);gap:24px;padding:18px 0;border-bottom:1px solid var(--line)}
+.stage h2{font-size:15px;font-weight:620}.stage>div:first-child p{color:var(--ink3);font-size:13px;margin-top:2px}
+.nodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:2px 10px}
+.node{display:flex;align-items:flex-start;gap:10px;min-height:38px;width:100%;padding:8px 10px;border-radius:8px;line-height:1.45;transition:background .12s,opacity .12s}
+.node .ring{margin-top:3px}.node:hover{background:var(--fill)}.node em{font-style:normal;color:var(--ink3);font-size:12px;margin-left:6px;white-space:nowrap}
+.node.off{opacity:.42}.node.pre{background:var(--acc-soft)}
+.node .live{margin-left:auto;color:var(--acc-t);font-size:12px;white-space:nowrap;font-weight:550;padding-top:1px}
+/* lab */
+.lab{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
+.lhead{padding:16px 24px 0;border-bottom:1px solid var(--line)}
+.lhead .row{display:flex;align-items:flex-start;gap:12px}.lhead h1{font-size:20px;letter-spacing:-.02em;font-weight:650;line-height:1.3}
+.lhead .row>div:first-child{flex:1}.lhead .sub{color:var(--ink2);margin-top:3px;max-width:82ch}
+.tabs{display:flex;gap:20px;margin-top:12px}.tabs button{padding:8px 0 9px;color:var(--ink3);border-bottom:2px solid transparent;font-weight:550}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.fid{margin-left:auto;align-self:center;font-size:12.5px;color:var(--ink3)}.fid b{color:var(--warn);font-weight:600}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 292px;min-height:0}
+.stagev{overflow:auto;padding:18px 24px 28px}
+.panel{border-left:1px solid var(--line);background:var(--side);display:flex;flex-direction:column;min-height:0}
+.pscroll{overflow:auto;padding:14px 16px;flex:1}
+.pfoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px}.pfoot .pri{flex:1}
+.pg{margin-bottom:18px}.pg h3{font-size:12.5px;color:var(--ink3);font-weight:600;margin-bottom:8px}
+.ctl{margin-bottom:13px}.ctl label,.ctl .lab2{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px}
+.ctl output{font-weight:600}.ctl.chg output{color:var(--acc-t)}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:20px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--acc) var(--p),var(--line2) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff;border:.5px solid rgba(0,0,0,.18);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line2)}input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border:.5px solid rgba(0,0,0,.2);background:#fff}
+.seg{display:flex;background:var(--fill);border-radius:8px;padding:2px}.seg button{flex:1;text-align:center;height:27px;border-radius:6px;font-size:13px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.goal{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--fill);margin-bottom:16px}
+.goal b{font-weight:620}.goal .st{margin-left:auto;font-weight:600;white-space:nowrap;color:var(--ink3)}.goal.ok .st{color:var(--ok)}
+.imgs{display:grid;gap:14px}.imgs.n1{grid-template-columns:1fr}.imgs.n2{grid-template-columns:1fr 1fr}.imgs.n3{grid-template-columns:repeat(3,1fr)}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:6px}figcaption span{color:var(--ink3)}
+canvas{width:100%;display:block;border-radius:8px;background:#0a0b0d}canvas.px{image-rendering:pixelated}canvas.chart{background:none;border-radius:0}
+.mets{display:flex;flex-wrap:wrap;margin:18px 0;border-block:1px solid var(--line)}
+.met{flex:1 1 130px;padding:11px 14px 12px 0}.met span{font-size:13px;color:var(--ink3);display:block}.met b{font-size:22px;letter-spacing:-.02em;font-weight:640}.met small{font-size:12.5px;color:var(--ink3);margin-left:4px}
+.met i{font-style:normal;font-size:12.5px;display:block;min-height:19px;color:var(--ink3)}
+.charts{display:grid;gap:22px}.charts.n2{grid-template-columns:1fr 1fr}
+details{border-top:1px solid var(--line);padding:12px 0;margin-top:20px}summary{cursor:pointer;font-weight:600}details li{color:var(--ink2);margin-top:7px;padding-left:14px;position:relative}details li::before{content:"";position:absolute;left:2px;top:10px;width:4px;height:4px;border-radius:50%;background:var(--ink3)}
+pre{margin:0;padding:18px 20px;background:var(--side);border:1px solid var(--line);border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",ui-monospace,Consolas,monospace;word-break:normal;overflow-wrap:normal}pre mark{background:var(--acc-soft);color:var(--acc-t);border-radius:3px;padding:0 3px}
+.codebar{display:flex;align-items:center;margin-bottom:10px;gap:10px;color:var(--ink2)}.codebar .btn{margin-left:auto}
+.read{max-width:760px}.read section{padding:0 0 20px}.read h2{font-size:15px;font-weight:620;margin:0 0 6px}.read p{color:var(--ink2);font-size:15px;line-height:1.7}.read .pit{color:var(--ink3);font-size:14px;margin-top:4px}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 24px}
+/* tables + images */
+.page h1{font-size:24px;letter-spacing:-.02em;font-weight:660}.page>p{color:var(--ink2);margin:4px 0 22px}
+table{width:100%;border-collapse:collapse}th{font-size:12.5px;font-weight:550;color:var(--ink3);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}td.r{text-align:right}.muted{color:var(--ink3)}
+.src{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}.src h2{font-size:15px;font-weight:620}.src p{color:var(--ink2)}.src .state{color:var(--ink3);font-size:13px;white-space:nowrap}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;padding:26px;text-align:center;color:var(--ink2);margin-top:24px;display:block;cursor:pointer}.drop.over,.drop:hover{border-color:var(--acc);background:var(--acc-soft)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:16px}.thumbs img{width:100%;height:96px;object-fit:cover;border-radius:8px;display:block}.thumbs span{font-size:12.5px;color:var(--ink3);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:48px 0;text-align:center;color:var(--ink2)}
+/* palette + toast */
+#pal{position:fixed;inset:0;background:rgba(8,9,12,.36);display:none;z-index:20;padding:12vh 16px 0}#pal.on{display:block}
+.pbox{max-width:580px;margin:0 auto;background:var(--raise);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.pbox input{width:100%;height:52px;border:0;background:none;padding:0 18px;font-size:16px;outline:0;border-bottom:1px solid var(--line)}
+.pbox ul{max-height:46vh;overflow:auto;padding:6px}.pbox li button{display:flex;width:100%;gap:10px;align-items:center;padding:8px 12px;border-radius:8px}.pbox li button[aria-selected=true]{background:var(--acc-soft)}.pbox li span:last-child{margin-left:auto;color:var(--ink3);font-size:12.5px;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:9px 10px 9px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.2s;z-index:30;display:flex;gap:14px;align-items:center}#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#toast button{font-weight:600;padding:2px 8px}
+#top{display:none}
+@media(max-width:1080px){.imgs.n3{grid-template-columns:1fr 1fr}.charts.n2{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1fr) 260px}}
+@media(max-width:860px){html,body{height:auto}#app{display:block;height:auto}#side{position:sticky;top:0;z-index:10;flex-direction:row;align-items:center;gap:2px;padding:6px 10px;border-right:0;border-bottom:1px solid var(--line)}#side .brand span,.outline,.engine,.foot .nav span,#side .nav span,.find span,.find kbd{display:none}.brand{padding:0 6px 0 2px}.find{width:44px;margin:0;justify-content:center}.nav{width:44px;height:44px;justify-content:center}.find{height:44px;border:0;background:none}.foot{border:0;padding:0;margin-left:auto}main{overflow:visible}.wrap{padding:20px 16px 40px}.hero{grid-template-columns:1fr;gap:22px}.hero h1{font-size:25px}.hero>div:last-child{max-width:320px;width:100%;margin:0 auto}.tracks{position:static}.stage{grid-template-columns:1fr;gap:8px}.nodes{grid-template-columns:1fr}.node{min-height:44px}.lab,.bench{display:block}.panel{border-left:0;border-top:1px solid var(--line)}.lhead{padding:14px 16px 0}.lhead .row{flex-wrap:wrap}.lhead .row>div:first-child{flex-basis:100%}.fid{display:none}.stagev{padding:16px}.src{grid-template-columns:1fr;gap:4px}.imgs.n2,.imgs.n3{grid-template-columns:1fr}.pfoot{position:sticky;bottom:0;background:var(--side)}input[type=range]{height:32px}.goal{flex-wrap:wrap}.runs th:nth-child(3),.runs td:nth-child(3){display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+td.nw{white-space:nowrap}
+@media(max-width:860px){td.nw{white-space:normal}}
+</style></head><body>
+<div id="app"><nav id="side" aria-label="주 메뉴"></nav><main tabindex="-1"></main></div>
+<div id="pal" role="dialog" aria-modal="true" aria-label="노드 검색"><div class="pbox"><input id="q" placeholder="노드, 기법, 모델 이름으로 찾기" aria-label="검색어" autocomplete="off"><ul id="hits"></ul></div></div>
+<div id="toast" role="status"></div>
+<script>
+const STAGES=["문제 정의","데이터·평가 기초","영상 형성과 HW","영상처리","정합·계측","룰 기반 검사","학습 기초","AI 검사","양산 검증","종합"];
+const RAW=[
+["q_problem","검사·계측 목적과 판정 단위(픽셀·결함·다이·패널·웨이퍼)",0,"core",[],[],[]],
+["q_taxonomy","결함 분류체계·라벨 기준·라벨러 일치도",0,"core",["q_problem"],[],[]],
+["e_ground_truth","정답 데이터와 리뷰 편향",1,"core",["q_taxonomy"],[],[]],
+["e_split","데이터 분할·누수·공간 상관(로트/웨이퍼 단위)",1,"core",["q_taxonomy"],[],[]],
+["e_capture","판정 단위·결함 매칭·Capture·Nuisance",1,"core",["e_ground_truth"],[],[]],
+["e_ci","미검률 신뢰상한·표본 수",1,"core",["e_capture"],[],[]],
+["o_forward","영상 형성 Forward Model",2,"core",["q_problem"],[],[]],
+["o_pixel","픽셀·비트 심도·RAW 선형성",2,"core",["o_forward"],[],[["픽셀 배열 · 비트 심도 · 양자화 — Pixel · Bit Depth & HDR","이미지는 H×W×C 텐서이며 uint8/10/12/16-bit 및 float32 정밀도가 다이나믹 레인지(DR)와 양자화 밴딩을 결정한다.","uint8 덧셈·뺄셈 wrap-around 및 16→8bit 단순 >>8로 저휘도 신호 소실"],["무손실/HDR 마스터 포맷 · Float — RAW · DNG · OpenEXR · TIFF","ISP 전 센서 원본(DNG/RAW), 시각효과/3D 선형 float32(OpenEXR), 의료·위성 멀티페이지/지리 메타(TIFF/DICOM).","EXR/TIFF 선형 float 데이터를 감마 적용 뷰어에서 보고 과노출/저노출로 오판"]]],
+["o_sampling","샘플링·분해능·에일리어싱·모아레",2,"core",["o_pixel"],[],[["나이퀴스트 · 에일리어싱 · 모아레 — Nyquist · Aliasing & Moiré","샘플링 주파수(센서 픽셀/피치)의 절반(f_s/2 = 0.5 cycles/px)을 넘는 고주파 패턴이 낮은 가짜 줄무늬(모아레)로 접혀 들어오는 현상.","고해상도 패턴에 Nearest/Bilinear 강행 후 생긴 가짜 결함을 모델에 학습"],["실무 분해능 · IFOV · 화소 버짓 — Resolution · IFOV & Nyquist","학부 광학 이론은 생략하고, 최소 결함 크기(mm)를 검출하기 위한 실무 픽셀당 크기(IFOV=FOV/W)와 시스템 해상도 버짓을 산출한다.","센서 화소만 높이고 렌즈 MTF/조리개 회절 한계를 무시해 픽셀만 뭉개진 빈 화소(empty mag) 양산"]]],
+["o_mtf","NA·회절 한계·MTF",2,"core",["o_sampling"],[],[["조리개 · F넘버 · 회절 한계 · 비네팅 — Aperture · F/# · NA & Airy","조리개(F/# = f/D, 현미경 NA)가 광량(∝1/F²), 심도(∝F), 회절 한계(Airy Disk ≈ 2.44·λ·F/#)를 동시에 좌우하는 3각 트레이드오프.","심도 확보 목적으로 조리개를 극단적으로 조여 회절로 MTF가 붕괴하거나 게인 노이즈 폭증"],["변조전달함수 · 실무 선예도 검증 — MTF · SFR & Contrast","공간 주파수(lp/mm 또는 cycles/px)별 대비 보존율을 나타내는 렌즈+센서 실전 성적표. MTF@Nyquist와 MTF50(중심/주변)으로 선명도를 정량화한다.","중앙 1곳만 보고 합격 판정해 코너/외곽 결함이 전부 놓쳐짐"]]],
+["o_dof","심도·텔레센트릭·오토포커스",2,"core",["o_mtf"],[],[["실전 심도 · 허용착란원 · 텔레센트릭 — DoF · CoC & Telecentric","허용 착란원(CoC = 1~2px) 기준의 실용 피사계 심도(DoF)와 높이 단차(ΔZ) 시 원근 배율 오차를 없애는 Telecentric 렌즈 전환 기준.","Telecentric 없이 단차 있는 부품을 계측해 높이 오차가 그대로 폭 오차로 전이"],["오토포커스 · 대비/위상차/액체렌즈/스택 — Autofocus (CDAF/PDAF/Laser)","Z축 거리 변동/웨이퍼 휨에 대응해 초점을 능동 유지하는 기술. 수동형 영상 기반(CDAF/PDAF)과 능동형(Laser/ToF/Confocal), 구동부(VCM/Piezo/Liquid Lens).","무늬 없는 평면(유리/메탈)에서 CDAF 지표가 노이즈만 쫓아 초점이 바닥/천장으로 탈주"],["WDI 고속 레이저/패턴 오토포커스 센서 — WDI Sensor (ATF / PFA-LN)","WDI Wise Device의 고속 능동 오토포커스·서피스 트래킹 센서(ATF6/6.5, PFA-LN/DT 등). 반도체·FPD·바이오 현미경의 얕은 DoF(μm급)를 실시간 추종한다.","다층 반사(투명 보호층·패턴 밀도 급변)에서 엉뚱한 면을 Lock-on하거나, 레이저 파장(450/660/785/850nm)이 시료에 흡수/투과돼 신호 손실"]]],
+["o_snr","광자 예산·노이즈·게인·다이내믹 레인지",2,"core",["o_pixel"],[],[["신호대잡음비 · 샷/리드 노이즈 · FWC — SNR · Noise & EMVA 1288","이미지 품질의 물리적 하한. 광자 샷 노이즈(√N), 센서 리드 노이즈(σ_r), 암전류, 풀웰용량(FWC), 양자효율(QE), 다이내믹레인지(DR = 20log(FWC/σ_r)).","광량이 부족하다고 아날로그/디지털 Gain만 올려 결함보다 노이즈가 큰 영상으로 알고리즘 튜닝"]]],
+["o_ffc","평탄화 보정과 남는 노이즈",2,"core",["o_snr"],[],[["평탄화 보정 · 고정패턴 노이즈 제거 — Flat-Field (PRNU / DSNU)","화소별 암전류 편차(DSNU, Dark Offset)와 감도 편차(PRNU, 조명 비균일성 포함)를 `(I − D) / (F − D) × Target`으로 보정한다.","타깃의 먼지가 Flat frame에 같이 찍혀 검사 영상 전체에 가짜 줄 결함을 영구 각인"]]],
+["o_illum","반사·산란과 조명 배치(BF/DF·동축·링·저각)",2,"core",["o_forward"],[],[["글로벌 셔터 · 스트로브 · 조명 설계 — Shutter · Strobe & Lighting","이동체 정지 촬상(Global Shutter, 모션 블러 ≤0.5px 룰)과 결함 대비를 극대화하는 조명 기하(Brightfield/Darkfield/Coaxial/Backlight).","Rolling Shutter로 고속 이동체 촬영해 사선 왜곡(jello) 유발 및 연속조명 발열로 색/광량 드리프트"]]],
+["o_cnr","결함 대비 CNR·검출 한계·POD 곡선",2,"core",["o_illum","o_snr","o_dof","e_ci"],[],[]],
+["o_wave","파장·편광·박막 간섭",2,"광학",["o_illum"],[],[]],
+["o_linescan","라인스캔·TDI·동기 오차",2,"광학",["o_snr","o_sampling"],[],[["라인스캔 카메라 · 엔코더 동기 · 연속촬상 — Line Scan Camera & Sync","1줄(예: 4k/8k/16k × 1~2 px) 센서가 고속 이동체와 엔코더 트리거로 동기화돼 이음새 없는 초대형 연속 이미지를 생성하는 카메라.","저가 조명 플리커(AC/PWM 리플)가 이미지 전체에 가로 횡선 노이즈로 줄줄이 찍힘"],["시간지연적분 라인스캔 · 극저조도 고속 — TDI Camera (Multi-Stage)","라인스캔의 라인을 K단(32/64/128/256 stage) 쌓아 물체 이동 속도에 맞춰 전하를 넘기며 적분한다. 모션 블러 없이 광량·감도를 최대 K배(SNR √K배) 증폭.","렌즈 배럴 왜곡/기구 틸트로 가장자리 전하 이동 속도가 어긋나 외곽만 세로로 번짐"]]],
+["o_ipu","영상처리장치 파이프라인(ISP·DMA)",2,"양산",["o_pixel"],[],[["영상처리장치 · 하드웨어 파이프라인·DMA — IPU · ISP & FPGA Frame Grabber","CPU/GPU에 도달하기 전 대용량 원시 영상을 확정 지연(deterministic)으로 처리하는 전용 장치. ISP/IPU(Intel/SoC 이미지 유닛) 및 산업용 FPGA Frame Grabber(vs 학습/추론용 Graphcore IPU·NPU 구분).","알고리즘 로직 변경 시 FPGA 합성/타이밍 클로저에 수 시간~며칠이 소요돼 빈번히 바뀌는 딥러닝 후처리에는 부적합"],["화이트밸런스 · 디모자이크 · ISP — White Balance & Camera ISP","베이어(RGGB) RAW에서 컬러 영상을 만드는 파이프라인(BLC → Demosaic → AWB → CCM → Denoise → Tone Mapping).","모델 학습 후 카메라 펌웨어 ISP 설정 변경으로 추론 성능 급락"]]],
+["o_storage","검사 영상 저장·무손실 압축·JPEG 손실",2,"양산",["o_pixel"],[],[["무손실 압축 · RLE · 허프만 · rANS — Entropy Coding (Huffman/ANS)","섀넌 엔트로피 하한에 근접하게 빈번한 심볼에 짧은 비트를 할당하는 무손실 부호화(RLE, Huffman, Arithmetic, rANS/zstd).","엔트로피 코딩만으로 연속 사진 노이즈까지 크게 줄일 수 있다고 오해"],["무손실 이미지 포맷 · 필터링+LZ77 — PNG · WebP Lossless","PNG(행 예측 필터+DEFLATE)와 WebP Lossless(색변환+LZ77+엔트로피)로 비트 완벽(bit-exact) 보존이 필요한 데이터를 저장한다.","대규모 학습 데이터에 level=9 PNG를 써서 CPU 데이터로더 I/O 병목 유발"],["이산코사인변환 · 양자화 · 블록 아티팩트 — JPEG · 8×8 DCT & Quant","YCbCr 변환 → 8×8 블록 DCT 주파수 분해 → 시각 가중 양자화 → Zigzag+Huffman으로 압축하는 대표 정지영상 코덱.","라벨 마스크나 미세 결함 원본을 JPEG로 저장해 재압축 세대 손실 유발"]]],
+["i_tone","히스토그램·감마·LUT·CLAHE",3,"core",["o_pixel"],[],[["감마 인코딩 · 선형광 · 룩업테이블 — Gamma · Linear & LUT","sRGB(γ≈2.2)는 인간 시각에 맞춘 비선형 압축이며, 물리적 블러·조명 합성·알파 블렌딩은 선형광(Linear) 공간에서 수행해야 정확하다.","sRGB 상태에서 다운샘플·블러해 얇은 밝은 선이 어둡게 죽는 현상"],["히스토그램 · 평활화 · 스트레칭 — Histogram & Equalization","밝기 빈도 분포(히스토그램)를 파악해 동적 범위를 펴거나(Stretching/Equalization) 노출 불량·포화를 즉시 진단한다.","컬러 R·G·B 각 채널 독립 평활화로 색조가 완전히 무너짐(Lab L채널만 적용)"],["국소 적응형 히스토그램 평활화 — CLAHE","영상을 타일(예: 8×8)로 나눠 국소 평활화하되 clipLimit으로 노이즈 증폭을 자르고 경계는 쌍선형 보간한다.","전처리로 과도하게 걸어 학습·추론 분포가 어긋나거나 평탄면 노이즈를 결함으로 오탐"]]],
+["i_filter","합성곱·스무딩·잡음 제거",3,"core",["o_pixel"],[],[["합성곱 · 경계 패딩 · 분리 필터 — 2D Convolution & Separable","모든 공간 필터와 CNN의 원형. rank-1 커널(Gaussian, Sobel 등)은 가로 1D × 세로 1D로 분리해 연산량을 O(k²)에서 O(2k)로 획기적으로 줄인다.","Zero 패딩 경계 아티팩트 및 int8 오버플로(CV_16S/CV_32F 필수)"],["박스 · 가우시안 블러 · 스케일 스페이스 — Box & Gaussian Blur","가장 기본적인 저역통과(LPF) 스무딩. Box는 적분영상/슬라이딩 윈도우로 커널 크기와 무관하게 O(1), Gaussian은 등방성·링잉 없는 완벽한 블러.","σ=5 이상을 원본 해상도에서 직접 돌려 CPU 지연이 5~10× 폭증"],["미디언 · 순위 필터 · 임펄스 제거 — Median · Rank & Order Filter","커널 내 픽셀을 정렬해 중앙값(또는 p-th 분위수)을 택하는 비선형 필터. 에지는 비교적 보존하면서 Salt-and-Pepper 스파이크 노이즈를 완벽 제거.","큰 커널 적용으로 미세 결함·모서리가 둥글게 깎여 계측 오차 발생"],["양방향 · 가이디드 · 비지역 평균 — Bilateral · Guided & NLM","공간 거리뿐 아니라 밝기 차이(range σ_r)를 함께 가중해 에지를 보존하며 평탄면 노이즈를 지우는 필터. Guided Filter는 O(HW) 고속 대안.","Bilateral 과적용으로 만화 같은 계단(cartooning)/그라데이션 역전 발생"]]],
+["i_edge","에지·미분·샤프닝",3,"core",["i_filter"],[],[["소벨 · 샤르 · 에지 강도 & 방향 — Sobel · Scharr & Gradient","스무딩([1,2,1])×미분([-1,0,1]) 분리 필터로 Gx/Gy, 에지 크기 √(Gx²+Gy²), 방향 atan2(Gy,Gx)를 구하는 에지 검출의 기준점.","uint8 출력 사용해 음수 에지 전부 0으로 클리핑(반쪽 에지만 검출)"],["2차 미분 · 블랍 검출 · 초점 측정 — Laplacian · LoG & DoG","2차 미분 등방성 연산자로 에지의 영교차(Zero-crossing)와 원형 블랍(LoG/DoG)을 검출하며, 분산(Laplacian Var)으로 초점 흐림을 잰다.","사전 블러 없이 Laplacian을 걸어 센서 노이즈에 반응이 완전히 묻힘"],["캐니 에지 · NMS · 히스테리시스 — Canny Edge Detector","Gaussian → Sobel 기울기/방향 → 비최대 억제(NMS, 1px 얇게) → 이중 임계값(Hysteresis)으로 끊긴 약한 에지를 연결하는 표준 에지 파이프.","고정 임계값(50,150)을 하드코딩해 조명·배치 변경 시 에지 붕괴"],["언샤프 마스크 · 디테일 강조 — Unsharp Mask & High-Boost","원본에서 저역통과(블러)를 빼서 고주파 디테일을 추출한 뒤 다시 더하는 `I + α·(I − Blur(I))` 선명화 필터.","노이즈가 많은 저조도 영상에 threshold 없이 걸어 노이즈 폭증"]]],
+["i_freq","주파수 분석·주기 패턴 제거",3,"core",["i_filter","o_sampling"],[],[["주파수 변환 · 진폭/위상 · 노치 필터 — 2D DFT / FFT & Spectrum","영상을 정현파 기저(공간 주파수 u,v)로 분해한다. 반복 무늬는 진폭 스펙트럼의 뚜렷한 점(피크)으로 모여 노치 제거·방향 분석이 쉬워진다.","진폭만 남기고 위상을 버려 형태가 완전히 붕괴되거나 노치 경계 급컷으로 링잉 유발"],["가버 · 웨이블릿 · 라플라시안 피라미드 — Gabor · Wavelet & Pyramid","공간과 주파수 위치를 동시에 분해(시간-주파수 지역화). Gabor(방향+주파수 대역), Wavelet(DWT, JPEG2000), Laplacian Pyramid(다중 스케일 블렌딩).","비선형 주파수 설계 없이 방향 수만 늘려 연산량 폭발 및 노이즈 증폭"]]],
+["i_thresh","임계값과 배경 추정",3,"core",["i_tone","i_filter"],[],[["전역·적응형 이진화 원리 — Threshold · Otsu · Sauvola","그레이스케일 영상을 전경/배경 0·1로 분리하며, Otsu(클래스 간 분산 최대화)와 Sauvola(문서 국소 평균/표준편차)가 대표 자동 임계법이다.","불균일 조명에 전역 Otsu 강행 또는 빈 배경에서 노이즈가 전부 전경으로 증폭"],["전역 · 이중 · 히스테리시스 임계값 — Global · Dual & Hysteresis Thresh","단일/이중 범위(inRange, low~high)와 강한 씨앗 임계값으로 시작해 약한 연결 픽셀까지 넓히는 Hysteresis 이진화(미세 꼬리 보존).","조명 밝기 5% 드리프트만으로 임계값 경계 전경/배경 면적이 통째로 뒤집힘"],["국소/동적 임계값 (I − Blur(I)) — Adaptive & Dyn Threshold","Halcon dyn_threshold 원형. 원본에서 큰 커널로 추정한 배경(Mean/Gaussian)을 뺀 국소 대비 맵에서 Offset(±Δ) 이상 튀는 결함을 잡는다.","패턴이 급격히 변하는 정상 에지 양옆에 거짓 띠(halo)가 검출됨(에지 마스크/Don’t-care 영역 필요)"],["배경 차분 · 동적 전경 추출 — Background Subtraction (MOG2)","고정 카메라에서 픽셀별 가우시안 혼합 모델(MOG2)이나 KNN으로 배경 분포를 학습해 움직이는 객체·이물만 분리한다.","카메라 진동·자동 노출 변동·멈춘 물체 소실 미대응"]]],
+["i_blob","모폴로지·블랍·결함 병합",3,"core",["i_thresh"],[],[["침식 · 팽창 · 열기/닫기 · 탑햇 — Morphology (Open/Close/TopHat)","구조 요소(SE)로 이진/그레이 영상의 형태를 다듬는 연산. Opening(점 제거), Closing(구멍 메움), Top-Hat/Black-Hat(배경 위 미세 결함 강조).","과도한 Closing으로 인접 결함이 합쳐지거나 모서리가 뭉개짐"],["연결 성분 라벨링 · 블랍 특징 추출 — CCL & Blob Analysis (Grouping)","이진 결함 마스크의 인접 픽셀을 4/8연결로 묶어(CCL) 객체(Blob) 단위로 승격하고 면적·바운딩박스·장단축·원형도·대비·에너지 등을 계산한다.","이진화 임계값 붕괴로 화면 절반이 1개 거대 Blob으로 뭉쳐 후단 통계 폭주"],["거리 기반 병합 · 끊긴 결함 군집화 — Proximity / DBSCAN Blob Merge","희미해 중간이 끊긴 스크래치나 흩어진 오염 클러스터를 유클리드/방향성 거리(DBSCAN, Union-Find, 이방성 팽창)로 하나의 결함 그룹으로 병합한다.","eps 과대 설정으로 정상 인접 패턴이나 별개 결함이 한 덩어리로 합쳐져 과검 폭증"]]],
+["a_warp","기하 변환·보간·캘리브레이션",4,"core",["o_sampling"],[],[["보간 · 리사이즈 · 안티에일리어싱 — Resampling · Bilinear/Lanczos","격자 사이 픽셀을 추정하는 Nearest/Bilinear/Bicubic/Area/Lanczos 보간법과 다운샘플 시 안티에일리어싱 필수 원칙.","OpenCV vs PIL 리사이즈 구현 차이로 인한 학습/배포 mAP 미세 하락"],["아핀 · 호모그래피 · 기하 워핑 — Affine · Perspective & Homography","2D 평면 간 변환. Rigid(3DoF) → Similarity(4DoF) → Affine(6DoF, 평행 보존) → Homography(8DoF, 4점 대응 평면 원근 보정).","평면이 아닌 3D 깊이가 큰 장면에 단일 Homography를 강제해 시차 왜곡 유발"],["내부/외부 파라미터 · 렌즈 왜곡 보정 — Camera Matrix & Distortion","핀홀 모델 K(fx,fy,cx,cy), 포즈 [R|t], 방사 왜곡(k1,k2,k3)·접선 왜곡(p1,p2)을 체커보드/ChArUco로 정밀 추정하고 왜곡을 펴는 표준.","왜곡 보정 후 픽셀 스케일/광축 중심 변경을 반영하지 않아 치수 오차 발생"]]],
+["a_align","공간·주파수 영역 정합(얼라인 키·템플릿·형상·위상)",4,"core",["a_warp","i_edge","i_freq"],[],[["정규화 상호상관 · 패치 탐색 — Template Matching (NCC)","템플릿 패치를 영상 전체에 슬라이딩하며 SSD/NCC(TM_CCOEFF_NORMED)로 밝기 선형 변화에 강건한 최고 유사 위치를 찾는다.","회전/배율 변동이나 부분 가림이 있는 부품에 고집하다 미검출 발생"],["얼라인 키 · 피듀셜 마크 탐색 — Align Key · Fiducial Mark","십자(+), 원형, 동심원, L자 등 기구적으로 설계된 기준 마크(Fiducial)의 중심을 서브픽셀로 찾아 절대 기준 좌표계를 수립한다.","마크 오염·산화·부분 식각으로 중심이 편향돼 전체 검사 ROI가 통째로 밀림"],["형상 기반 얼라인 · 에지 방향 코사인 — Shape-based Alignment","기울기 벡터(Normalized Gradient) 방향 코사인 유사도를 이미지 피라미드에서 탐색해 밝기 변화·부분 가림·회전·배율에 극도로 강한 정합 표준.","대칭 원형/사각 부품에 각도 모호성 발생 및 과도한 low contrast로 배경 노이즈가 모델로 학습됨"],["위상 상관 · ECC 미세 정합 — Phase Corr. · ECC Fine Align","FFT 위상 스펙트럼 교차 전력(Phase Correlation, 전역 이동 강건)과 반복적 강도 최적화(ECC, 서브픽셀 아핀/호모그래피 정밀 수렴)의 2단 정합.","초기 이동/회전이 큰 상태에 ECC를 바로 돌려 국소 최솟값에 발산"]]],
+["m_subpixel","서브픽셀 에지·캘리퍼·도형 피팅",4,"core",["a_warp","i_edge"],[],[["서브픽셀 에지 · 1D 캘리퍼 계측 — Sub-pixel Edge & Caliper","에지 법선 방향 1D 프로파일(Projection)을 추출하고 1차 미분 포물선/가우시안 피팅이나 Zernike 모멘트로 0.05~0.1px 정밀도로 경계 위치를 찾는다.","에지 극성(흑→백 vs 백→흑) 미지정으로 인접 패턴을 오검출하거나 과포화로 기울기 소실"],["직선/원/타원 피팅 · GD&T 계측 — Geometric Fitting & Gauge","추출된 서브픽셀 에지 점군에 RANSAC/Huber 최소제곱으로 직선·원·타원을 피팅해 각도·직각도·진원도(GD&T)를 산출한다.","피팅 잔차 검증 없이 값만 통과시켜 엉뚱한 에지 3개로 그려진 거대한 원을 측정값으로 신뢰"],["허프 변환 · 직선/원 기하 검출 — Hough Line & Circle","에지 점들을 파라미터 공간(ρ, θ 또는 x,y,r)에 투표(Voting)해 일부가 가려지거나 끊긴 직선/원도 강건하게 찾는다.","고해상도 에지 과밀 영상에 그대로 넣어 투표 메모리·시간 폭증 및 오검출 다발"]]],
+["m_uncert","측정 불확도·편향·Gauge R&R·속성 일치도",4,"core",["m_subpixel","e_ci"],[],[]],
+["a_feature","특징점·학습형 정합",4,"계측",["a_warp","i_edge"],[],[["코너 검출기 · 고유값 & 속도 최적화 — Harris · Shi-Tomasi & FAST","모든 방향으로 밝기가 급변하는 지점(코너)을 구조 텐서(M) 고유값(Harris/Shi-Tomasi) 또는 주변 16px 링 비교(FAST)로 고속 탐지한다.","스케일 변화(2× 확대) 시 고정 창 크기 코너가 에지로 변질됨"],["스케일/회전 불변 특징 · 기술자 — SIFT · ORB & Descriptor","스케일·회전에 불변인 키포인트와 주변 그래디언트 벡터(SIFT 128-d float / ORB 256-bit binary)를 뽑아 다른 시점에서도 같은 지점을 찾는다.","반복 패턴(메모리 셀·타일)에서 유사 기술자가 폭증해 오매칭 다발"],["이상치 제거 · 강건 기하 모델 추정 — Ratio Test · RANSAC / MAGSAC++","Lowe Ratio Test(1등/2등 거리비 <0.75)로 모호 매칭을 1차 거르고, RANSAC/USAC_MAGSAC으로 이상치 속에서도 정확한 H/F 행렬을 뽑는다.","Ratio 없이 단순 Top-1 매칭만 넣어 오매칭률 80%+에서 RANSAC 실패"],["특징점 기반 얼라인 (SIFT/ORB+RANSAC) — Feature-based Alignment","고정된 얼라인 키가 없는 PCB·인쇄물·조직 영상에서 다수의 자연 특징점 매칭과 MAGSAC++로 강건하게 정합 좌표를 복원한다.","반복 격자 패턴(메모리 어레이·핀)이 많은 영역에서 오매칭으로 좌표가 한 피치 밀림"],["학습형 밀집 정합 · 조명 불변 매칭 — Learned Align (RoMa / DINOv3)","LoFTR/LightGlue/RoMa/DINOv3 기반 특징 매칭으로 극심한 조명 반전·재질 변화·텍스처 부족 구간에서도 고전 SIFT보다 강력하게 정합한다.","무거운 추론 지연·반복 패턴의 100% 신뢰 불가 및 실무 정밀도(서브픽셀) 재검증 필요"]]],
+["a_stage","멀티 마크·스테이지 좌표·스티칭",4,"계측",["a_align"],[],[["멀티 마크 · 스테이지 좌표 보정 — Multi-Mark & UVW Stage","대면적 기판/패널의 2~4개 카메라 마크 좌표를 읽어 기구 스테이지(X, Y, θ / UVW)의 보정량을 산출하고 잔차(Residual)로 휨·스케일을 진단한다.","카메라 설치 회전·반전 부호(왼손/오른손 좌표계) 실수로 스테이지 충돌/발산"]]],
+["a_deform","비강체 정합·변위장",4,"계측",["a_align"],[],[["국소 메시 워핑 · 비강체 정합 — Deformable / Local Mesh Align","열팽창·휘어짐·연성 기판(FPCB/필름)처럼 단일 전역 변환으로 안 맞는 대상에 격자(Mesh/TPS/B-Spline) 또는 국소 ROI별 독립 정합을 적용한다.","변위장 정규화 부족으로 결함 자체가 워핑에 의해 정상으로 눌러져 지워짐"],["광학 흐름 · 밀집/희소 움직임 벡터 — Optical Flow (LK · Farneback · RAFT)","연속 프레임 간 픽셀의 겉보기 이동 (u,v) 추정. 희소 추적(Lucas-Kanade), 밀집 고전(Farneback), 딥러닝(RAFT/SEA-RAFT).","모션 블러/가려짐/조명 플리커를 실제 객체 이동으로 오추정"]]],
+["m_sem","SEM 이미징·결함 리뷰",4,"계측",["o_snr","o_mtf"],[],[]],
+["m_cd","CD·LER/LWR",4,"계측",["m_subpixel"],["m_sem"],[]],
+["m_overlay","오버레이 계측",4,"계측",["m_subpixel","a_align"],[],[]],
+["m_tri","삼각측량·스테레오·구조광",4,"계측",["a_warp"],[],[["에피폴라 기하 · 스테레오 깊이 · 삼각측량 — Epipolar · Stereo & Triangulation","두 시점 카메라의 시차(Disparity)로 3D 깊이 Z = f·B / d를 계산하며, Epipolar 평행화(Rectification)로 탐색을 1D 수평선으로 축소한다.","무늬 없는 반사체/금속에서 스테레오 매칭 붕괴(패턴 투사 구조광 필요)"]]],
+["m_wli","WLI 백색광 간섭",4,"계측",["o_wave"],[],[]],
+["m_confocal","공초점",4,"계측",["o_dof"],[],[]],
+["m_height","높이맵 보정·범프·디싱·Burr·워피지",4,"계측",["m_subpixel"],["m_wli","m_confocal","m_tri"],[]],
+["t_ir","IR 투과 검사",4,"내부 결함",["o_snr","o_mtf"],["o_wave"],[]],
+["t_xray","X-ray 투영·CT 재구성",4,"내부 결함",["o_snr","o_mtf"],["i_freq"],[]],
+["t_csam","초음파 C-SAM",4,"내부 결함",["o_snr","i_freq"],[],[]],
+["r_reference","골든·Die-to-Die·정합 잔차와 가짜 결함",5,"core",["a_align","i_thresh"],[],[["양품 차영상 · 분산 가중 모델(μ/σ) — Golden Diff & Variation Model","양품 N장(예: 20~100장)에서 픽셀별 평균(μ)과 허용 편차(σ)를 학습해, `|I − μ| > k·σ + offset`으로 인쇄/회로/조립 차이를 검출한다.","학습 양품 세트에 정렬 오차가 섞이거나 조명 드리프트 보정 없이 사용해 민감도 붕괴"],["주기 반복 비교 · 3-Die 다수결 차영상 — Die-to-Die · Cell-to-Cell Diff","웨이퍼 다이·메모리 셀·OLED 서브픽셀처럼 동일 패턴이 반복될 때 인접 셀끼리 비교하고 3-way(A−B, A−C) 교집합(min)으로 어느 셀의 결함인지 특정한다.","모든 셀에 동일하게 찍힌 마스크 반복 결함(Repeater)을 서로 같다는 이유로 놓침"]]],
+["r_stats","결함 그룹 통계·강건 판정",5,"core",["i_blob"],[],[["모수 그룹 통계 · Z-score · 마할라노비스 — Group Stats (μ, σ, Z, Mahal.)","추출된 그룹/셀 특징들의 정규성 가정 하에 평균(μ)·표준편차(σ)·Z-score(단변량)·마할라노비스 거리(다변량 상관 반영)로 이상 그룹을 판정한다.","불량이 전체의 10%+ 섞여 있거나 분포가 치우쳐 있을 때 μ/σ가 오염되어 미검/과검 동시 발생"],["강건 비모수 통계 · 이상치 내성 판정 — Robust Stats (Median/IQR/MAD)","이상치(불량)에 오염되지 않는 중앙값(Median), 사분위 범위(IQR), MAD(Median Absolute Deviation, 1.4826×MAD≈σ), Quantile(p95/p99)로 상대 불량을 검출한다.","이산/정수 값이 대부분이라 MAD=0이 되어 분모 0 나눗셈 폭발(ε/최소 σ 하한 필수)"]]],
+["r_recipe","레시피 설계·다중 조건·그레이존 리뷰",5,"core",["r_reference","r_stats","e_ci","o_cnr"],[],[["다중 조건 판정 · 그레이존(애매 구간) 분기 — Multi-Rule & Gray-Zone Routing","면적·대비·종횡비·위치·통계 점수를 결합한 복합 룰(AND/OR/Scoring)로 확실한 양품(OK)과 확실한 불량(NG)을 가르고 애매한 Gray-Zone만 AI/리뷰어로 넘긴다.","룰 임계값 수십 개가 서로 얽혀 한 불량을 막자니 다른 영역 과검이 터지는 스파게티 레시피"]]],
+["r_periodic","피치·투영 프로파일·텍스처",5,"광학",["i_freq"],[],[["투영 프로파일 · 피치/주기·결손 검사 — Projection Profile & Pitch","관심 영역의 가로/세로 픽셀 평균을 1D 파형으로 압축(Projection)해 리드/핀 피치, 간격 누락, 문자 행 분할, 줄무늬/Mura 주기를 초고속 검사한다.","회전(1~2° 기울기)이 보정 안 된 상태에서 투영해 인접 핀들이 서로 겹쳐 피크가 평평해짐"],["텍스처 통계 · 동시발생행렬 · 국소패턴 — Texture Stats (GLCM / LBP / FFT)","개별 픽셀이 아니라 패치 내 질감 분포를 GLCM(대비·균질도·엔트로피), LBP(조명 단조변화 불변), FFT 대역 에너지로 수치화해 거칠기/얼룩을 잡는다.","그레이 레벨 256×256 GLCM을 그대로 생성해 메모리·시간 낭비 및 회전 변화 취약"]]],
+["d_mura","Mura·저주파 비균일도",5,"디스플레이",["i_freq","o_ffc"],[],[]],
+["d_pixel","점·선 결함과 화소 배열 모아레",5,"디스플레이",["o_sampling","i_blob"],[],[]],
+["d_lum","휘도·색도·감마 계측",5,"디스플레이",["o_pixel","m_uncert"],["o_ffc","o_ipu"],[["색공간 · RGB · YCbCr · Lab · OKLab — Color Spaces (RGB/HSV/Lab)","인간 지각(휘도 L·색차 ab)·조명 불변성(HSV/Lab)·압축 효율(YCbCr)에 맞춰 표현 좌표를 바꾸는 핵심 변환.","OpenCV 기본 BGR을 RGB 모델에 그대로 넣어 색 반전·mAP 폭락"]]],
+["l_basics","손실함수·옵티마이저·학습률",6,"core",["e_split","i_filter"],[],[]],
+["l_regular","과적합·증강·조기종료·교차검증",6,"core",["l_basics"],[],[]],
+["l_hpo","하이퍼파라미터 탐색과 시드 변동",6,"AI",["l_regular"],[],[]],
+["l_imbalance","불균형 학습과 운영 임계값·비용",6,"core",["l_regular","e_capture"],[],[]],
+["g_synth","합성 결함·도메인 갭·원본 단위 분할",7,"core",["o_cnr","e_split"],[],[["알파 블렌딩 · 포터-더프 합성 — Alpha Blending & Compositing","전경/배경과 불투명도 마스크 α를 결합하는 C = α·F + (1−α)·B 및 Premultiplied Alpha 합성 표준.","sRGB 감마 미보정 합성 및 배경색 번짐(color spill)"]]],
+["n_cnn","CNN 분류와 전이학습",7,"core",["l_regular"],[],[["잔차 연결 CNN 표준 — ResNet","Skip Connection(F(x)+x)으로 기울기 소실·열화를 해결해 수백 층 딥러닝 시대를 연 현대 CV의 영원한 교과서.","최신 모델 대비 대형 데이터/고해상도 스케일링 열세를 모른 채 주력으로 고집"],["복합 스케일링 경량 CNN — EfficientNet (V1/V2)","깊이(d)·너비(w)·해상도(r)를 균형 있게 키우는 Compound Scaling과 Fused-MBConv로 파라미터 대비 높은 정확도를 달성.","FLOPs가 낮다고 바로 빠를 거라 착각해 실제 지연 벤치마크를 생략"],["현대화 순수 CNN 현업 1순위 — ConvNeXt (V1/V2)","ViT 설계 원칙(7×7 Depthwise, LayerNorm, GELU, Inverted Bottleneck)과 자기지도학습(FCMAE+GRN)으로 부활시킨 최강 순수 CNN.","초대형 멀티모달/제로샷 태스크엔 단독 CNN으로 확장 한계"]]],
+["n_tile","미세 결함·타일링·다중 해상도",7,"core",["n_cnn","o_cnr"],[],[]],
+["n_semseg","의미 분할(U-Net 계열)",7,"core",["n_cnn"],[],[["완전 합성곱 픽셀 분류 시초 — FCN","FC 층을 1×1 Conv로 바꿔 임의 해상도 픽셀별 밀집 예측을 처음 연 의미 분할의 시초.","고해상도 복원 성능이 거칠고 미세 경계가 뭉개짐"],["대칭 인코더-디코더 · Skip 연결 — U-Net","U자형 대칭 인코더/디코더와 고해상도 Skip Connection으로 소량 데이터에서도 날카로운 경계를 복원하는 명작.","대형 전역 문맥(멀리 떨어진 부품 간 관계) 이해 부족"],["Atrous Conv · ASPP 멀티스케일 — DeepLabV3+","해상도를 줄이지 않고 수용영역만 키우는 Atrous(Dilated) Conv와 다양한 팽창률 병렬 ASPP 모듈의 정석.","큰 팽창률로 인한 Gridding 아티팩트 및 엣지 트랜스포머 대비 전역 추론 열세"],["현업 의미 분할 양대 Go-to 표준 — SegFormer · nnU-Net","일반 도메인 경량·정확 표준 SegFormer(MiT+초경량 MLP 디코더)와, 의료 2D/3D CT/MRI 부동의 표준 nnU-Net(전처리·하이퍼파라미터 자동 구성).","nnU-Net의 3D 슬라이딩 추론을 실시간 라인에 넣거나 SegFormer를 비정형 3D 볼륨에 적용"]]],
+["n_ano_feat","정상 특징 기반 이상탐지",7,"core",["n_cnn"],[],[["패치별 가우시안 분포 이상 탐지 — PaDiM","사전학습 CNN 중간층 패치 위치별 다변량 가우시안(μ, Σ⁻¹)을 저장해 마할라노비스 거리로 이상 히트맵을 그린다.","비정렬/회전 물체 및 다중 클래스에서 완전 붕괴"],["메모리 뱅크 Coreset · 단일품목 기준 — PatchCore","정상 패치 특징 전체를 Coreset 서브샘플링(1~10%)으로 압축 저장하고, 추론 시 kNN 거리 최대값으로 위치 무관 이상을 검출한다.","정상 데이터에 숨어든 미세 불량 1장(오염)이 메모리뱅크에 들어가면 유사 불량 전부 미검"]]],
+["n_compare","모델 비교·운영점 선정·독립 시험",7,"core",["n_semseg","n_ano_feat","n_tile","l_imbalance"],["l_hpo"],[]],
+["n_vit","Transformer와 다중 스케일 특징",7,"AI",["n_cnn"],[],[["패치 토큰 · 전역 셀프어텐션 — ViT (Vision Transformer)","이미지를 16×16 패치 토큰으로 잘라 순수 Transformer 인코더에 통과시킨 패러다임 전환점.","소량 데이터에서 scratch로 학습해 CNN보다 성능이 처참히 떨어짐"],["계층 윈도우 어텐션 표준 백본 — Swin Transformer (V1/V2)","국소 윈도우 어텐션과 Shifted Window로 연산량을 해상도에 선형(O(N))으로 낮추고 FPN 친화 4단 계층 특징을 내는 검출·분할 표준 백본.","입력 크기가 window_size 배수가 아니면 패딩 오버헤드 및 TensorRT 호환 번거로움"]]],
+["n_det","객체 검출 기본(2-stage·YOLO)",7,"AI",["n_cnn"],[],[["Two-stage · Anchor · RPN 교과서 — Faster R-CNN","RPN으로 후보 박스(Proposal)를 뽑고 RoIAlign으로 2단계 정밀 분류·회귀하는 고전 Two-stage의 정점.","고전 앵커 튜닝 복잡성 및 NMS 병목으로 최신 RF-DETR/YOLO에 전방위 열세"],["1-stage 실시간 그리드 검출 진화 — YOLO Classic (v1~v8)","이미지를 한 번만 통과시켜 박스+클래스를 동시 예측하는 1-stage 혁신(YOLOv1→v3 FPN→v5/v8 Anchor-free DFL/TAL).","Ultralytics AGPL-3.0 라이선스(상용 폐쇄 제품 배포 시 엔터프라이즈 라이선스 필수) 주의"],["엣지·모바일·NMS-free 절대 강자 — YOLO11 / YOLO26","울트라라이틱스 계열의 정점. YOLO11(안정 생태계)에 이어 YOLO26(End-to-End NMS-free, DFL 제거, 소형 객체 개선, 엣지 CPU 속도↑)으로 진화.","AGPL-3.0 라이선스 주의(상업 폐쇄 소프트웨어 탑재 시 라이선스 구매 또는 RF-DETR/D-FINE 대체)"],["어텐션 중심 실시간 YOLO — YOLOv12 (Area Attention)","기존 CNN 중심 YOLO 설계에 Area Attention(지역 분할 셀프어텐션)과 R-ELAN을 결합해 정확도를 끌어올린 모델.","구형 GPU·CPU·모바일 배포 시 속도 저하 및 AGPL-3.0 라이선스 체크 필수"]]],
+["n_detr","End-to-End 검출(DETR 계열)",7,"AI",["n_det","n_vit"],[],[["이분 매칭 Set Prediction 전환점 — DETR","Anchor와 NMS를 완전히 없애고 Object Query + 헝가리안 이분 매칭(1:1 할당)으로 객체 집합을 직접 예측한 트랜스포머 검출기.","초기 500 에폭 수렴 문제 및 소형 결함 Query 누락(멀티스케일 필수)"],["실시간 COCO 60+ AP · GPU 최강 Go-to — RF-DETR","DINOv2 비전 파운데이션 백본과 가변 해상도/NMS-free 구조를 결합해 실시간 모델 최초로 COCO 60 AP를 돌파한 현업 GPU 1순위(ICLR 2026).","초저전력 CPU 엣지(라즈베리파이/모바일)에선 ViT 백본이 CNN보다 무거울 수 있음"],["Apache 2.0 실시간 트랜스포머 대안 — D-FINE · RT-DETR","RT-DETR(하이브리드 인코더 실시간 DETR)과 D-FINE(Fine-grained Distribution Refinement로 박스 정밀도 극대화).","아주 작은 결함(≤4px)에서는 640² 입력 대신 타일링(SAHI) 또는 고해상도 입력 필수"],["2025~2026 최전선 고정밀/적응 검출 — DEIMv2 · Co-DETR · EW-DETR","DEIMv2(DINOv3 백본+밀집 할당 실시간 DETR), Co-DETR(보조 다중 헤드로 COCO 최상위권 정확도), EW-DETR(CVPR 2026, 변화 환경 적응).","신규 논문 코드의 배포 안정성·양자화(INT8) 오차 및 추론 속도 미검증"]]],
+["n_instseg","개체 분할",7,"AI",["n_det","n_semseg"],[],[["2-stage 개체 분할 고전 기준 — Mask R-CNN","Faster R-CNN에 병렬 마스크 헤드와 RoIAlign(양자화 제거)을 더해 Instance Segmentation 대중화를 연 기념비적 모델.","큰 객체의 저해상도 마스크 계단 및 느린 2-stage NMS 병목"],["실시간·엣지 개체 분할 Go-to — YOLO-seg (11 / 26)","Prototype Mask(k=32) × 개체별 계수 선형 결합(YOLACT 계열)으로 검출과 거의 동일한 속도에 마스크까지 뽑아내는 엣지 표준.","초정밀 1px 마스크 계측(반도체 치수) 용도로 그대로 쓰다 1/4 해상도 프로토타입 한계에 봉착"],["고정밀 실시간 DETR 개체 분할 — RF-DETR-Seg","DINOv2 기반 RF-DETR 검출기에 고효율 쿼리 마스크 헤드를 얹어 정밀도·속도·라이선스 3박자를 모두 잡은 차세대 개체 분할 표준.","초저전력 CPU 칩셋에선 YOLO-seg Nano보다 지연이 큼"]]],
+["n_masktr","Transformer 기반 분할",7,"AI",["n_semseg","n_vit"],[],[["Masked Attention 통합 분할 표준 — Mask2Former","Semantic·Instance·Panoptic을 단일 쿼리 마스크 분류 아키텍처로 통합하고 Masked Cross-Attention으로 수렴과 경계를 잡은 현업 통합 표준.","실시간 60fps 엣지 배포용으로는 무거움(RF-DETR-Seg/YOLO-seg 권장)"],["단일 학습 멀티태스크 통합 분할 — OneFormer","Task-conditioning 토큰을 넣어 한 번 학습한 단일 체크포인트로 Semantic/Instance/Panoptic 3태스크를 모두 추론한다.","단일 특화 모델 대비 극한의 엣지 경량화가 어렵고 텍스트 인코더 오버헤드 존재"]]],
+["n_ssl","사전학습 특징과 유사 결함 검색",7,"AI",["n_vit"],[],[["대조 학습 멀티모달 정렬 교과서 — CLIP","4억 쌍 이미지-텍스트를 코사인 유사도 공간에 정렬시켜 제로샷 분류·검색·생성형 조건(SDXL/FLUX)의 공용 언어가 된 역사적 모델.","미세 공간 구조·정밀 결함·개수 인식 요구 태스크에 단독 투입 실패"],["자기지도 밀집 시각 특징 현업 Go-to — DINOv2","라벨 0개로 자기증류 학습해 객체 부위 대응(Correspondence)·깊이·분할·검색 모든 밀집 시각 태스크에서 최강 안정성을 입증한 VFM.","텍스트 프롬프트 이해는 불가(SigLIP 2와 병행) 및 초고해상도 직접 입력 시 O(N²) 폭증"],["멀티모달 검색 · 다국어 정렬 Go-to — SigLIP 2 · OpenCLIP","Google SigLIP 2(Sigmoid 손실+캡션+자기증류+밀집 위치학습 결합)와 최신 OpenCLIP으로 텍스트↔이미지 검색/분류 정확도를 한 차원 끌어올렸다.","기하학적/픽셀 수준 부위 대응 및 미세 이상 검출은 여전히 DINOv2/v3가 우위"],["차세대 스케일링 고해상도 SSL 백본 — DINOv3","대규모 스케일링과 Gram Anchoring으로 장시간 학습 시 밀집 패치 특징 붕괴를 막아 고해상도 분할·깊이·3D·검출(DEIMv2)에서 도약한 차세대 DINO.","상용 제품 투입 전 DINOv3 커스텀 라이선스 조건 반드시 확인"],["CLIP+DINO+SAM 단일 통합 백본 — AM-RADIO (멀티-교사 증류)","CLIP(언어)+DINOv2/v3(기하)+SAM(경계) 3개의 거대 인코더를 단일 백본 하나로 증류해 연산량을 1/3로 줄이려는 통합 연구.","다운스트림 태스크별 미세 정확도 하락 및 호환성 검증 필수"],["멀티모달·자기회귀 차세대 비전 인코더 — SigLIP 2 · AIMv2","SigLIP 2(Google, 다국어·밀집·캡션 결합 Sigmoid 정렬)와 AIMv2(Apple, 멀티모달 자기회귀 사전학습)로 기존 CLIP/ImageNet 백본을 대체하는 차세대 인코더.","초미세 산업 불량(도메인 외 결함)은 제로샷 프롬프트만으로 구별 실패(파인튜닝 필요)"]]],
+["n_ano_adv","Teacher-Student·복원·제로샷 이상탐지",7,"AI",["n_ano_feat"],[],[["초고속 ms급 실시간 이상 탐지 Go-to — EfficientAD","초경량 Student-Teacher 특징 증류(구조적 결함)와 Autoencoder(논리적 결함: 부품 누락/위치 오류)를 합쳐 ms 이하로 구동한다.","일부 구현/가중치(ImageNette 외부 데이터 등) 라이선스 체크 및 고해상도 소형 결함 타일링 필요"],["순수 DINO 멀티클래스 통합 SOTA — Dinomaly","기존 \"클래스당 모델 1개\"의 한계를 깨고, 순수 DINO 트랜스포머+단순 드롭아웃/선형 어텐션 복원으로 멀티클래스 통합 이상 탐지 SOTA를 달성.","다품종 통합 시 극단적으로 미세한 1px 단일 도메인 결함은 전용 타일링/고해상도 병행 필요"],["제로샷 · 퓨샷 이상 탐지 — AnomalyCLIP / WinCLIP","정상 사진이 0장(Zero-shot)이거나 1~5장뿐일 때 객체 무관 프롬프트(\"정상 표면\" vs \"스크래치/손상\") 정렬로 이상 히트맵을 뽑는다.","도메인 특이 미묘한 공정 규격 불량을 정상으로 통과시킬 위험 높음"],["확산 모델 복원 기반 이상 탐지 — Diffusion Recon. AD","입력에 노이즈를 씌운 뒤 정상 분포로 학습된 확산 모델로 복원해 원본과 차이 나는 이상 부위를 시각적으로 지우고 비교한다.","복원 지연 및 정상 무늬 환각으로 인한 가짜 차영상 오탐"]]],
+["n_found","자동 라벨링·VLM 설명",7,"AI",["n_ssl"],[],[["텍스트 기반 Open-Vocabulary 검출 — Grounding DINO · YOLO-World","학습에 없던 물체도 텍스트 프롬프트(\"빨간 안전모\", \"구부러진 핀\")만으로 즉시 박스 검출하는 개방 어휘 모델.","추상적 품질/불량 개념을 제로샷으로 바로 판정하려다 미검·오검 폭증(반드시 검수/파인튜닝)"],["개념 분할(텍스트/예시)·비디오 트래킹 — SAM 3 (Meta)","SAM 2의 클릭/박스 프롬프트와 비디오 메모리 트래킹을 넘어, 텍스트·예시 이미지 기반 개념 분할(Concept Segmentation)까지 하나로 통합한 파운데이션 모델.","SAM 커스텀 라이선스 검토 및 고해상도 엣지 실시간 추론 부하(경량 Distillation 필요)"],["복합 추론·대화형 분할 (SegCompass 등) — Grounded SAM 3 & Reasoning Seg","VLM이 \"운전자가 주의해야 할 시야 가린 표지판\" 같은 복합 추론을 수행해 프롬프트를 내리고 SAM 3가 픽셀 마스크를 치는 차세대 파이프.","추론 환각 전파(오타깃 분할) 및 지연·비용·재현성 검증 필수"],["프롬프트 기반 제로샷 분류·추론 — 범용 VLM 분류 (GPT/Gemini/Qwen)","별도 학습 없이 자연어 가이드라인과 Few-shot 예시만으로 복합 판단·OCR+분류·설명까지 수행하는 거대 멀티모달 모델.","환각·비결정적 답변·데이터 외부 유출 보안·반복 판정 편차 반드시 검증"],["설명형 이상 탐지 (자연어 사유+위치) — Explainable VLM AD","어디가 불량인지(히트맵/박스)뿐만 아니라 \"좌상단 리드 3번 납땜 브릿지 의심\"처럼 자연어 원인과 조치 가이드를 설명한다.","허위 설명(그럴듯한 환각)과 비일관 판정률로 법규/품질 보증 기준 직접 대체 불가"]]],
+["g_gen","생성 모델 합성 결함과 복원 환각",7,"AI",["g_synth","l_regular"],[],[["오토인코더 · 적대생성 · 잠재공간 압축 — VAE · GAN & Latent Space","VAE(연속 확률 분포 압축, 모든 Latent Diffusion의 8×~16× 압축기)와 GAN(Generator vs Discriminator, 1-step 고속 생성·인물 교체 기반).","VAE 압축 한계 때문에 아무리 DiT가 좋아도 극소 텍스트·모공이 뭉개짐"],["확산 모델 · 플로우 매칭 · 트랜스포머 — DDPM · Flow Matching & DiT","노이즈 제거 과정(DDPM/DDIM)에서 직선 궤적 속도장(Flow Matching / Rectified Flow)과 UNet→DiT(Diffusion Transformer)로 진화한 현대 생성 엔진.","스텝 수만 늘려도 해결 안 되는 CFG 과포화·텍스트 인코더 오정렬"],["구조 조건 제어 · 구도/윤곽 고정 — ControlNet · Depth/Canny/Pose","Canny 에지·Depth·Normal·OpenPose·Segmentation 마스크를 주입해 구도와 기하를 픽셀 단위로 고정한 채 스타일/재질을 생성한다.","과도한 scale로 엣지 그림자/질감 왜곡 및 조건 해상도 불일치"],["소량 미세조정 · 스타일/레퍼런스 주입 — LoRA · IP-Adapter · Kontext","가중치 전체 대신 저랭크 행렬(ΔW=A·B, 수십 MB)만 학습하는 LoRA와 학습 없이 참조 이미지 스타일/피사체를 꽂는 IP-Adapter.","과적합(배경 고정·프롬프트 무시) 및 베이스 모델 버전 불일치로 작동 불가"],["부분 수정 · 객체 제거 · 배경 확장 — Inpainting · Outpainting & Erase","SAM 마스크 내부만 주변 조명/원근에 맞춰 지우거나(Erase), 새 객체로 교체(Inpaint), 캔버스 바깥을 자연스럽게 확장(Outpaint).","객체 제거인데 프롬프트가 빈 공간을 유도하지 못해 엉뚱한 새 물체가 생성됨"],["초해상도 · 블라인드 복원 · 환각 주의 — Super-Res & Restoration (Real-ESRGAN)","저해상도·블러·압축 열화 이미지를 Real-ESRGAN/SwinIR(고속) 또는 확산 기반 복원(SUPIR/DiffBIR, 디테일 극강)으로 키운다.","검사/증거/의료 원본에 생성형 SR을 돌려 가짜 결함 또는 가짜 정상 생성"],["생성 품질 평가 · 지각 지표 · 출처 인증 — Gen Eval · Watermark (C2PA / SynthID)","FID/KID(분포), CLIPScore(프롬프트 정합), VLM 심판(GenEval), 인간 선호도(Elo)와 위변조 방지 워터마크(C2PA 메타·SynthID 픽셀 삽입).","FID만 좋아도 실제 결함 분포 다양성(모드 붕괴)이나 실무 판별 유용성이 떨어질 수 있음"]]],
+["n_active","Active Learning·Hard Negative",7,"AI",["n_compare"],[],[]],
+["p_takt","처리량·지연·병목·추론 최적화",8,"core",["r_recipe","n_compare"],[],[]],
+["p_hybrid","룰·AI·혼합 적용 판단",8,"core",["p_takt"],[],[["자동 레시피 · 룰베이스+딥러닝 결합 — Auto-Recipe & Rule+AI Hybrid","양품 N장 통계 기반 임계값 자동 초기화(Auto-Recipe)와, 룰베이스 고속 후보 추출(높은 Recall) + 경량 AI/DINO/이상탐지 정밀 분류(높은 Precision) 결합 표준.","1단계 룰의 Recall을 놓쳐 2단계 AI가 아예 결함을 보지 못하고 누락(Escape)되는 구조적 병목"]]],
+["p_drift","시간 드리프트·설비 간 매칭",8,"core",["m_uncert","o_ffc","e_capture"],[],[]],
+["p_change","레시피·모델·HW 변경과 회귀 검증",8,"core",["p_hybrid","p_drift"],[],[]],
+["p_klarf","KLARF·장비 간 좌표 매칭·웨이퍼맵·SPC",8,"양산",["e_capture"],[],[]],
+["p_capstone","요구사양→검출 가능성→HW→룰→AI 판단→양산 판정",9,"core",["g_synth","p_change"],[],[]]
+];
+/* 실습 매니페스트. 새 실습은 LABS에 객체 하나를 추가하면 화면이 자동으로 만들어진다. */
+function rng(seed){let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r())}
+function erf(x){const t=1/(1+.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x<0?-y:y}
+function paint(c,w,h,f){c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<w*h;i++){const v=f(i);im.data[i*4]=v[0];im.data[i*4+1]=v[1];im.data[i*4+2]=v[2];im.data[i*4+3]=255}x.putImageData(im,0,0);return x}
+const gray=v=>{v=Math.max(0,Math.min(255,v));return[v,v,v]};
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+/* 공통 선 그래프 */
+function plot(c,o){const W=c.clientWidth||500,H=o.h||210,D=devicePixelRatio||1;c.width=W*D;c.height=H*D;c.style.height=H+'px';const x=c.getContext('2d');x.scale(D,D);
+ const L=42,R=14,T=12,B=34,X=v=>L+(v-o.x[0])/(o.x[1]-o.x[0])*(W-L-R),Y=v=>H-B-(v-o.y[0])/(o.y[1]-o.y[0])*(H-T-B);
+ x.font='12px Inter,"Noto Sans KR",sans-serif';x.textBaseline='middle';
+ for(const t of o.yt){x.strokeStyle=css('--line');x.lineWidth=1;x.beginPath();x.moveTo(L,Y(t));x.lineTo(W-R,Y(t));x.stroke();x.fillStyle=css('--ink3');x.textAlign='right';x.fillText(o.yf?o.yf(t):t,L-8,Y(t))}
+ x.textAlign='center';for(const t of o.xt)x.fillText(t,X(t),H-B+13);x.textAlign='right';x.fillText(o.xl,W-R,H-6);
+ for(const s of o.s){x.strokeStyle=css(s.c);x.lineWidth=s.w||2;x.setLineDash(s.dash||[]);x.beginPath();s.p.forEach((q,i)=>x[i?'lineTo':'moveTo'](X(q[0]),Y(Math.max(o.y[0],Math.min(o.y[1],q[1])))));x.stroke();x.setLineDash([]);if(s.n){const q=s.p[Math.floor((s.p.length-1)*(s.at??.8))];x.fillStyle=css(s.c);x.textAlign='left';x.fillText(s.n,Math.min(X(q[0])+6,W-R-x.measureText(s.n).width),Y(Math.max(o.y[0],Math.min(o.y[1],q[1])))+(s.dy??-12))}}
+ if(o.dot){x.fillStyle=css('--acc');x.beginPath();x.arc(X(o.dot[0]),Y(o.dot[1]),5,0,7);x.fill();x.strokeStyle=css('--bg');x.lineWidth=2;x.stroke()}}
+
+/* ---------- 1. 검출 한계 ---------- */
+const READ=6,KE=.12; // e- rms, DN/e-
+function optics(p,d=p.size,ox=0,oy=0){const sp=.21*p.wl/p.na,s=Math.sqrt(sp*sp+d*d/16),a=Math.PI*d*d/4;
+ const f=(c)=>.5*(erf((c+p.px/2)/(Math.SQRT2*s))-erf((c-p.px/2)/(Math.SQRT2*s)));
+ const df=p.mode==='DF',bg=df?.004:.6,C=df?Math.min(1,Math.pow(1.5*d/p.wl,4)):-.27;
+ const sig=(cx,cy)=>{const v=C*Math.min(1,a*f(cx-ox)*f(cy-oy)/(p.px*p.px));return v*p.expo};
+ return{bg:bg*p.expo,sig,sp}}
+function podAt(p,d,r,n=70){let hit=0;for(let i=0;i<n;i++){const ox=(r()-.5)*p.px,oy=(r()-.5)*p.px,o=optics(p,d,ox,oy),sd=Math.sqrt(o.bg+READ*READ),s=o.sig(0,0);if(Math.abs(s+Math.sqrt(Math.max(1,o.bg+s+READ*READ))*gauss(r))/sd>p.k)hit++}return hit/n}
+const LAB_CNR={id:'o_cnr',level:'개념 실험',why:'조명과 광학계를 바꾸면 같은 결함이 보이기도 하고 사라지기도 합니다. 결함이 물리적으로 보이는지 먼저 확인하세요.',
+ goal:{t:'100 nm 이하 결함을 검출률 90% 이상으로 잡기',ok:(m,p)=>p.size<=100&&m.pod>=.9},
+ groups:[{t:'조명·광학',c:[{k:'mode',ko:'조명',seg:[['BF','명시야'],['DF','암시야']],d:'BF'},{k:'wl',ko:'파장',min:193,max:650,step:1,u:'nm',d:436},{k:'na',ko:'NA',min:.1,max:.95,step:.01,d:.6}]},
+ {t:'카메라',c:[{k:'px',ko:'웨이퍼 기준 픽셀',min:40,max:600,step:10,u:'nm',d:160},{k:'expo',ko:'픽셀당 노출',min:200,max:30000,step:100,u:'e⁻',d:6000},{k:'gain',ko:'디지털 게인',min:1,max:8,step:.5,u:'×',d:1}]},
+ {t:'결함·판정',c:[{k:'size',ko:'결함 지름',min:30,max:500,step:10,u:'nm',d:200},{k:'k',ko:'임계값',min:3,max:8,step:.1,u:'σ',d:5}]}],
+ presets:[['기본 명시야',{}],['단파장 암시야',{mode:'DF',wl:266,na:.7,px:120,size:100}],['광자 부족 + 게인',{expo:1500,gain:4}]],
+ run(p,seed){const r=rng(seed),W=96,H=60,o=optics(p),sd=Math.sqrt(o.bg+READ*READ),raw=new Float32Array(W*H),dif=new Float32Array(W*H);let nf=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,s=Math.abs(x-48)<14&&Math.abs(y-30)<14?o.sig((x-48)*p.px,(y-30)*p.px):0,e=Math.max(0,o.bg+s),v=e+Math.sqrt(e+READ*READ)*gauss(r);raw[i]=v;dif[i]=(v-o.bg)/sd;if(Math.abs(dif[i])>p.k&&(Math.abs(x-48)>4||Math.abs(y-30)>4))nf++}
+  const cur=[];for(let d=30;d<=500;d+=d<200?15:40)cur.push([d,podAt(p,d,r)]);
+  return{m:{cnr:Math.abs(o.sig(0,0))/sd,pod:podAt(p,p.size,r,400),psf:2.355*o.sp,fp:nf},raw,dif,W,H,cur,p}},
+ mets:[['cnr','중심 CNR','',v=>v.toFixed(1),1],['pod','검출률 (POD)','%',v=>(v*100).toFixed(0),1],['psf','광학 번짐 (FWHM)','nm',v=>v.toFixed(0),-1],['fp','이 시야의 과검','px',v=>v,-1]],
+ views:[{t:'카메라 영상',s:'암시야는 대비 자동 조정',d(c,R){if(R.p.mode==='DF'){let lo=1e9,hi=-1e9;for(const v of R.raw){lo=Math.min(lo,v);hi=Math.max(hi,v)}paint(c,R.W,R.H,i=>gray((R.raw[i]-lo)/(hi-lo)*235+8));return}
+  const g=KE*R.p.gain;paint(c,R.W,R.H,i=>gray(Math.min(4095,R.raw[i]*g)/1215*255))}},
+ {t:'판정 결과',s:'임계값을 넘은 픽셀',d(c,R){const x=paint(c,R.W,R.H,i=>{const z=R.dif[i];return Math.abs(z)>R.p.k?[255,92,72]:gray(70+z*14)});x.strokeStyle='#fff';x.lineWidth=.6;x.strokeRect(41,23,15,15)}}],
+ charts:[{t:'결함 크기별 검출률',s:'점이 현재 결함',d(c,R,B){plot(c,{x:[30,500],y:[0,1],xt:[100,200,300,400,500],yt:[0,.5,.9,1],yf:v=>v*100+'%',xl:'결함 지름 (nm)',s:[...(B?[{p:B.cur,c:'--ink3',dash:[5,4],n:'기준',at:.35,dy:14}]:[]),{p:R.cur,c:'--acc',w:2.4}],dot:[R.p.size,R.m.pod]})}}],
+ code:p=>`import numpy as np
+from mi_lab.optics import forward, pod
+
+img = forward(
+    mode="${p.mode}", wavelength_nm=${p.wl}, na=${p.na},
+    pixel_nm=${p.px}, exposure_e=${p.expo}, digital_gain=${p.gain},
+    defect_nm=${p.size}, read_noise_e=6,
+)
+background = img.background_e
+sigma = np.sqrt(background + 6**2)
+detected = np.abs(img.electrons - background) > ${p.k} * sigma
+
+rate, ci = pod(img.config, size_nm=${p.size}, trials=400, k=${p.k})
+print(f"POD {rate:.1%}, 95% CI {ci[0]:.1%} ~ {ci[1]:.1%}")`,
+ limits:['반사율과 산란 세기는 설명용 값입니다. 실제 막질과 결함 재료에서는 결과가 달라집니다.','디지털 게인은 신호와 노이즈를 함께 키우므로 CNR을 바꾸지 않습니다. 센서의 아날로그 게인은 다르게 동작할 수 있습니다.','배경 패턴, 스페클, 정합 오차가 없는 이상적인 웨이퍼입니다. 이 결과로 장비 사양을 정할 수 없습니다.']};
+
+/* ---------- 2. Die-to-Die ---------- */
+const LAB_D2D={id:'r_reference',level:'물리 근사',why:'옆 다이와 빼서 다른 곳을 찾는 검사입니다. 정합이 조금만 어긋나도 패턴 가장자리가 가짜 결함으로 나타납니다.',
+ goal:{t:'실제 결함 3개를 모두 찾고 과검은 3개 이하로',ok:m=>m.tp===3&&m.fp<=3},
+ groups:[{t:'정합',c:[{k:'dx',ko:'X 어긋남',min:-1.5,max:1.5,step:.05,u:'px',d:.6},{k:'dy',ko:'Y 어긋남',min:-1.5,max:1.5,step:.05,u:'px',d:.2}]},{t:'공정·촬상 변동',c:[{k:'cd',ko:'선폭 변화',min:-1,max:1,step:.05,u:'px',d:0},{k:'br',ko:'밝기 차이',min:-20,max:20,step:1,u:'%',d:4},{k:'ns',ko:'영상 노이즈',min:0,max:12,step:.5,u:'DN',d:3}]},{t:'판정',c:[{k:'th',ko:'차이 임계값',min:5,max:90,step:1,u:'DN',d:24},{k:'ar',ko:'최소 면적',min:1,max:20,step:1,u:'px',d:3}]}],
+ presets:[['정합 어긋남',{}],['정합 보정 후',{dx:.05,dy:0,br:0}],['선폭이 변한 다이',{dx:0,dy:0,br:0,cd:1}]],
+ run(p,seed){const r=rng(seed),W=132,H=92,sg=(v,w)=>1/(1+Math.exp(-(w-Math.abs(v))*2.2));
+  const pat=(x,y,cd)=>{const lx=((x%14)+14)%14-7,l=sg(lx,3+cd/2),gx=((x%28)+28)%28-14,gy=((y%23)+23)%23-11.5;return 58+92*l+60*sg(Math.hypot(gx,gy)-0,3.4+cd/2)*(1-l*.4)};
+  const DF=[[35,24,2.2,-70],[82,60,1.7,58],[112,33,1.4,-52]],A=new Float32Array(W*H),Bb=new Float32Array(W*H),D=new Float32Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let a=pat(x,y,0);for(const[q,w,s,h]of DF)a+=h*Math.exp(-((x-q)**2+(y-w)**2)/(2*s*s));A[i]=a+p.ns*gauss(r);Bb[i]=pat(x+p.dx,y+p.dy,p.cd)*(1+p.br/100)+p.ns*gauss(r);D[i]=A[i]-Bb[i]}
+  const L=new Int32Array(W*H),bl=[];for(let i=0;i<W*H;i++)if(!L[i]&&Math.abs(D[i])>p.th){const q=[i],b={px:[]};L[i]=bl.length+1;while(q.length){const j=q.pop();b.px.push(j);const x=j%W,y=j/W|0;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=x+u,Y=y+v,k=Y*W+X;if(X>=0&&Y>=0&&X<W&&Y<H&&!L[k]&&Math.abs(D[k])>p.th){L[k]=L[i];q.push(k)}}}bl.push(b)}
+  const ok=bl.filter(b=>b.px.length>=p.ar);const used=new Set();DF.forEach(d=>{let best=-1,bd=5;ok.forEach((b,j)=>{const mx=b.px.reduce((s,k)=>s+k%W,0)/b.px.length,my=b.px.reduce((s,k)=>s+(k/W|0),0)/b.px.length,e=Math.hypot(mx-d[0],my-d[1]);if(e<bd&&!used.has(j)){bd=e;best=j}});if(best>=0)used.add(best)});
+  let ss=0;for(const v of D)ss+=v*v;const cls=new Uint8Array(W*H);ok.forEach((b,j)=>b.px.forEach(k=>cls[k]=used.has(j)?1:2));
+  return{m:{tp:used.size,fp:ok.length-used.size,rms:Math.sqrt(ss/D.length)},A,Bb,D,cls,W,H,p}},
+ mets:[['tp','찾은 실제 결함','/ 3개',v=>v,1],['fp','과검','개',v=>v,-1],['rms','차영상 잔차','DN',v=>v.toFixed(1),-1]],
+ views:[{t:'검사 다이',d(c,R){paint(c,R.W,R.H,i=>gray(R.A[i]))}},{t:'기준 다이',d(c,R){paint(c,R.W,R.H,i=>gray(R.Bb[i]))}},{t:'차영상 판정',s:'파랑 실제 · 빨강 과검',d(c,R){paint(c,R.W,R.H,i=>R.cls[i]===1?[92,150,255]:R.cls[i]===2?[255,92,72]:gray(80+R.D[i]*.8))}}],
+ charts:[{t:'차이 값 분포',s:'세로선이 임계값',d(c,R,B){const h=q=>{const a=Array(60).fill(0);for(const v of q.D)a[Math.min(59,Math.abs(v)/2|0)]++;return a.map((n,i)=>[i*2,Math.log10(n+1)])};plot(c,{x:[0,120],y:[0,4],xt:[0,30,60,90,120],yt:[0,2,4],yf:v=>v?(10**v).toLocaleString():'0',xl:'|차이| (DN)',s:[...(B?[{p:h(B),c:'--ink3',dash:[5,4]}]:[]),{p:h(R),c:'--acc'},{p:[[R.p.th,0],[R.p.th,4]],c:'--bad',w:1.5}]})}}],
+ code:p=>`import cv2, numpy as np
+from mi_lab.samples import die_pair
+
+test, ref = die_pair(shift=(${p.dx}, ${p.dy}), cd_delta=${p.cd},
+                     brightness=${p.br/100}, noise_dn=${p.ns})
+diff = test.astype(np.float32) - ref.astype(np.float32)
+
+mask = (np.abs(diff) > ${p.th}).astype(np.uint8)
+n, label, stats, center = cv2.connectedComponentsWithStats(mask, connectivity=8)
+defects = [i for i in range(1, n)
+           if stats[i, cv2.CC_STAT_AREA] >= ${p.ar}]`,
+ limits:['회전, 배율, 국소 왜곡은 넣지 않고 평행이동만 다룹니다.','기준 다이에는 결함이 없다고 가정합니다. 실제로는 세 다이를 비교해 어느 쪽 결함인지 가립니다.','과검 개수는 이 작은 영상에만 해당하며 웨이퍼 전체 과검률이 아닙니다.']};
+
+/* ---------- 3. 학습률 ---------- */
+const LAB_LR={id:'l_basics',level:'개념 실험',slow:true,why:'작은 신경망이 결함과 과검을 나누는 과정을 이 브라우저에서 실제로 학습합니다. 학습률과 배치 크기가 손실을 어떻게 바꾸는지 보세요.',
+ goal:{t:'검증 손실 0.30 이하이고 Capture 90% 이상',ok:m=>m.vl<=.30&&m.cap>=.9},
+ groups:[{t:'학습',c:[{k:'opt',ko:'옵티마이저',seg:[['sgd','SGD'],['adam','Adam']],d:'sgd'},{k:'lr',ko:'학습률',min:-4,max:1.5,step:.1,u:'',d:-2.5,log:1},{k:'bs',ko:'배치 크기',min:3,max:7,step:1,u:'',d:5,pow:1},{k:'ep',ko:'에폭',min:5,max:120,step:5,u:'회',d:40}]},{t:'모델·데이터',c:[{k:'hid',ko:'은닉 노드',min:2,max:32,step:2,u:'개',d:12},{k:'wd',ko:'가중치 감쇠',min:0,max:.05,step:.005,u:'',d:0},{k:'n',ko:'학습 결함 후보',min:40,max:600,step:20,u:'개',d:300}]},{t:'운영',c:[{k:'t',ko:'판정 임계값',min:.05,max:.95,step:.05,u:'',d:.5}]}],
+ presets:[['너무 작은 학습률',{}],['적당한 학습률',{lr:-.2,ep:60}],['너무 큰 학습률',{lr:1.3,bs:3}],['Adam',{opt:'adam',lr:-1.8}]],
+ run(p,seed){const make=(n,s)=>{const r=rng(s),a=[];for(let i=0;i<n;i++){const y=r()<.4?1:0,t=r()*Math.PI;a.push(y?[Math.cos(t)*.9-.45+.2*gauss(r),Math.sin(t)*.9-.3+.2*gauss(r),1]:[.45-Math.cos(t)*.9+.2*gauss(r),.25-Math.sin(t)*.9+.2*gauss(r),0])}return a};
+  const tr=make(p.n,101),va=make(400,202),h=p.hid,r=rng(seed),N=4*h+1,w=new Float64Array(N),m=new Float64Array(N),v=new Float64Array(N),g=new Float64Array(N);for(let i=0;i<3*h;i++)w[i]=gauss(r)*(i<2*h?1:.5);for(let i=3*h;i<4*h;i++)w[i]=gauss(r)*.5;
+  const z=new Float64Array(h),f=(a,b)=>{let o=w[4*h];for(let j=0;j<h;j++){z[j]=Math.tanh(w[2*j]*a+w[2*j+1]*b+w[2*h+j]);o+=w[3*h+j]*z[j]}return 1/(1+Math.exp(-Math.max(-30,Math.min(30,o))))},loss=d=>{let s=0;for(const[a,b,y]of d){const q=Math.min(1-1e-7,Math.max(1e-7,f(a,b)));s-=y?Math.log(q):Math.log(1-q)}return s/d.length};
+  const lr=10**p.lr,bs=2**p.bs,lt=[[0,loss(tr)]],lv=[[0,loss(va)]],ix=tr.map((_,i)=>i);let T=0;
+  for(let e=1;e<=p.ep;e++){for(let i=ix.length-1;i>0;i--){const j=r()*(i+1)|0;[ix[i],ix[j]]=[ix[j],ix[i]]}
+   for(let s=0;s<ix.length;s+=bs){g.fill(0);const b=ix.slice(s,s+bs);for(const q of b){const[a,c,y]=tr[q],d=f(a,c)-y;g[4*h]+=d;for(let j=0;j<h;j++){g[3*h+j]+=d*z[j];const k=d*w[3*h+j]*(1-z[j]*z[j]);g[2*j]+=k*a;g[2*j+1]+=k*c;g[2*h+j]+=k}}T++;for(let i=0;i<N;i++){const G=g[i]/b.length+p.wd*w[i];if(p.opt==='adam'){m[i]=.9*m[i]+.1*G;v[i]=.999*v[i]+.001*G*G;w[i]-=lr*(m[i]/(1-.9**T))/(Math.sqrt(v[i]/(1-.999**T))+1e-8)}else w[i]-=lr*G}}
+   lt.push([e,loss(tr)]);lv.push([e,loss(va)])}
+  let tp=0,P=0,fp=0;for(const[a,b,y]of va){const q=f(a,b)>=p.t;if(y){P++;if(q)tp++}else if(q)fp++}
+  const G=72,map=new Float32Array(G*G);for(let y=0;y<G;y++)for(let x=0;x<G;x++)map[y*G+x]=f((x/G-.5)*3.6,(.5-y/G)*3.2);
+  return{m:{vl:lv.at(-1)[1],cap:tp/P,nui:fp/Math.max(1,tp+fp),gap:lv.at(-1)[1]-lt.at(-1)[1]},lt,lv,map,G,va,p}},
+ mets:[['vl','검증 손실','',v=>v.toFixed(3),-1],['cap','Capture','%',v=>(v*100).toFixed(1),1],['nui','검출 중 과검 비율','%',v=>(v*100).toFixed(1),-1],['gap','검증−학습 손실','',v=>v.toFixed(3),-1]],
+ views:[{t:'모델이 나눈 영역',s:'파랑 결함 · 회색 과검',smooth:1,d(c,R){const K=480,H=330;c.width=K;c.height=H;const x=c.getContext('2d'),t=document.createElement('canvas');paint(t,R.G,R.G,i=>{const q=R.map[i],a=q>=R.p.t?.35+.5*(q-R.p.t):0;return[24+a*40,26+a*90,32+a*220]});x.imageSmoothingEnabled=true;x.drawImage(t,0,0,K,H);for(const[a,b,y]of R.va){x.fillStyle=y?'#7fb0ff':'#a5a8b2';x.beginPath();x.arc((a/3.6+.5)*K,(.5-b/3.2)*H,y?3.4:2.6,0,7);x.fill()}}},
+ {t:'손실 곡선',s:'실선 검증 · 점선 학습',chart:1,d(c,R,B){const e=R.p.ep,mx=Math.max(1,Math.min(2.5,Math.max(...R.lv.map(q=>q[1])))),X=Math.max(e,B?B.p.ep:0);plot(c,{h:Math.max(230,c.clientWidth*.66),x:[0,X],y:[0,mx],xt:[0,X/2|0,X],yt:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],xl:'에폭',s:[...(B?[{p:B.lv,c:'--ink3',w:1.6,n:'기준',at:.9}]:[]),{p:R.lt,c:'--acc',dash:[4,4],w:1.6},{p:R.lv,c:'--acc',w:2.4}]})}}],
+ charts:[],
+ code:p=>`import torch
+from torch import nn
+from mi_lab.data import nuisance_candidates
+
+train, valid = nuisance_candidates(n_train=${p.n}, split="wafer")
+model = nn.Sequential(nn.Linear(2, ${p.hid}), nn.Tanh(), nn.Linear(${p.hid}, 1))
+optim = torch.optim.${p.opt==='adam'?'Adam':'SGD'}(model.parameters(), lr=${(10**p.lr).toPrecision(2)}, weight_decay=${p.wd})
+loader = torch.utils.data.DataLoader(train, batch_size=${2**p.bs}, shuffle=True)
+
+for epoch in range(${p.ep}):
+    for x, y in loader:
+        optim.zero_grad()
+        loss = nn.functional.binary_cross_entropy_with_logits(model(x).squeeze(1), y)
+        loss.backward()
+        optim.step()
+
+pred = torch.sigmoid(model(valid.x).squeeze(1)) >= ${p.t}`,
+ limits:['특징 2개로 만든 합성 데이터입니다. 실제 결함 영상의 성능을 뜻하지 않습니다.','한 번의 시드 결과입니다. 학습 조건을 비교할 때는 시드를 바꿔 여러 번 확인하세요.','임계값도 검증 데이터로 골랐으므로 최종 성능은 따로 떼어 둔 시험 데이터로 확인해야 합니다.']};
+const LABS=Object.fromEntries([LAB_CNR,LAB_D2D,LAB_LR].map(l=>[l.id,l]));
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const N=RAW.map(([id,ko,st,tier,pre,rec,src])=>({id,ko,st,tier,pre,rec,src})),M=Object.fromEntries(N.map(n=>[n.id,n]));
+const NOTE=['무엇을 결함으로 볼지 정하기','비교 기준부터 세우기','빛이 영상이 되기까지','결함을 드러내기','맞추고 재기','규칙으로 판정하기','모델이 배우는 원리','모델로 판정하기','라인에 올리고 지키기','처음부터 끝까지 한 번'];
+const TR=['광학','계측','내부 결함','AI','양산','디스플레이'];
+const I={map:'<path d="M3 4h4v4H3zM9 4h4v4H9zM3 10h4v4H3z"/><path d="M9 12h4"/>',run:'<path d="M2.5 13.5h11M4.5 11V7M8 11V3M11.5 11V5.5"/>',img:'<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m3 11 3.2-3 2.3 2 2-1.8L13.5 11"/>',find:'<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3 3"/>',sun:'<circle cx="8" cy="8" r="2.8"/><path d="M8 1.6v1.2M8 13.2v1.2M1.6 8h1.2M13.2 8h1.2M3.5 3.5l.8.8M11.7 11.7l.8.8M12.5 3.5l-.8.8M4.3 11.7l-.8.8"/>',l:'<path d="M9.5 3.5 5 8l4.5 4.5"/>',r:'<path d="M6.5 3.5 11 8l-4.5 4.5"/>',copy:'<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1h-8v8h1"/>'};
+const ic=k=>`<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${I[k]}</svg>`;
+const KEY='mi-lab-v1',CORE=N.filter(n=>n.tier==='core');
+const seedState=()=>({done:CORE.slice(0,14).map(n=>n.id).filter(i=>i!=='o_cnr'),tracks:['광학','계측','내부 결함'],params:{},runs:null,sample:true,theme:null,last:'o_cnr'});
+let S=seedState();try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const mine=n=>n.tier==='core'||S.tracks.includes(n.tier);
+/* 선택 과정이 다른 과정의 필수 선행을 요구하면 함께 넣는다 */
+const path=()=>{const s=new Set(),w=n=>{if(!s.has(n.id)){s.add(n.id);n.pre.forEach(p=>w(M[p]))}};N.filter(mine).forEach(w);return s};
+const next=()=>{const P=path();return N.find(n=>P.has(n.id)&&!S.done.includes(n.id)&&n.pre.every(p=>S.done.includes(p)))||N.find(n=>P.has(n.id)&&!S.done.includes(n.id))};
+const ring=n=>`<span class="ring ${S.done.includes(n.id)?'done':next()?.id===n.id?'now':''}"></span>`;
+const defs=l=>Object.fromEntries(l.groups.flatMap(g=>g.c.map(c=>[c.k,c.d])));
+const fmt=(c,v)=>c.seg?c.seg.find(s=>s[0]===v)[1]:(c.log?+(10**v).toPrecision(2):c.pow?2**v:typeof v==='number'?+v.toFixed(3):v).toLocaleString('ko-KR',{maximumSignificantDigits:5})+(c.u?' '+c.u:'');
+function theme(){const t=S.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}
+let toastT;function toast(t,label,fn){const e=$('#toast');e.innerHTML='<span></span>'+(label?'<button></button>':'');e.firstChild.textContent=t;if(label){e.lastChild.textContent=label;e.lastChild.onclick=()=>{fn();e.classList.remove('on')}}e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),4500)}
+const go=h=>{location.hash=h};
+
+function side(cur,node){const P=path(),d=[...P].filter(i=>S.done.includes(i)).length;
+ $('#side').innerHTML=`<div class="brand"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 8h14M4 14h14M8 3v16M14 3v16" stroke="currentColor" stroke-width="1" opacity=".45"/><rect x="8" y="8" width="6" height="6" fill="var(--acc)"/></svg><span>MI 검사 실습</span></div>
+ <button class="find" id="open" aria-label="검색">${ic('find')}<span>검색</span><kbd>/</kbd></button>
+ <button class="nav" data-go="map" aria-label="커리큘럼" ${cur==='map'?'aria-current=page':''}>${ic('map')}<span>커리큘럼</span><span class="num">${d}/${P.size}</span></button>
+ <button class="nav" data-go="runs" aria-label="실험 기록" ${cur==='runs'?'aria-current=page':''}>${ic('run')}<span>실험 기록</span><span class="num">${S.runs?.length||''}</span></button>
+ <button class="nav" data-go="images" aria-label="실습 이미지" ${cur==='images'?'aria-current=page':''}>${ic('img')}<span>실습 이미지</span></button>
+ <div class="outline">${node?`<h3>${node.st}. ${STAGES[node.st]}</h3>`+N.filter(n=>n.st===node.st&&(P.has(n.id)||n===node)).map(n=>`<button class="nav" data-go="${n.id}" ${n===node?'aria-current=page':''}>${ring(n)}<span>${n.ko}</span></button>`).join(''):cur==='map'?'<h3>단계</h3>'+STAGES.map((s,i)=>{const b=N.filter(n=>n.st===i&&P.has(n.id));return`<button class="nav" data-jump="${i}"><span>${s}</span><span class="num">${b.filter(n=>S.done.includes(n.id)).length}/${b.length}</span></button>`}).join(''):''}</div>
+ <div class="foot"><div class="engine"><i class="dot"></i><span>브라우저 엔진 사용 중<br>로컬 Python은 구현 단계에서 연결</span></div><button class="nav" id="theme" aria-label="화면 밝기 바꾸기">${ic('sun')}<span>${document.documentElement.dataset.theme==='dark'?'밝은 화면':'어두운 화면'}</span></button></div>`;
+ $('#open').onclick=pal;$$('[data-jump]').forEach(b=>b.onclick=()=>$$('.stage')[b.dataset.jump].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));$('#theme').onclick=()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();theme();route()}}
+
+const ROWS=[5,7,9,11,11,11,9,7,5];
+function wafer(){let i=0,o='';const P=path(),nx=next(),w=25,h=29;ROWS.forEach((c,y)=>{for(let x=0;x<c;x++){const n=N[i++];o+=`<rect class="d ${S.done.includes(n.id)?'done':n===nx?'now':''} ${P.has(n.id)?'':'off'}" data-n="${n.id}" x="${165-c*w/2+x*w+1.2}" y="${165-9*h/2+y*h+1.2}" width="${w-2.4}" height="${h-2.4}" rx="2"/>`}});
+ return `<svg id="wafer" viewBox="0 0 330 330" role="img" aria-label="75개 노드를 웨이퍼 다이로 나타낸 진행 지도"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--w1)"/><stop offset=".5" stop-color="var(--w2)"/><stop offset="1" stop-color="var(--w3)"/></linearGradient></defs><path d="M171 326.9A162 162 0 1 0 159 326.9L165 320Z" fill="url(#g)" stroke="var(--line2)"/>${o}</svg><p class="cap" id="cap">다이 하나가 노드 하나입니다</p>`}
+function home(){const P=path(),nx=next(),d=[...P].filter(i=>S.done.includes(i)).length;side('map');
+ $('main').innerHTML=`<div class="wrap"><section class="hero"><div>${nx?`<p class="k">다음 노드 · ${STAGES[nx.st]}</p><h1>${nx.ko}</h1><p>${LABS[nx.id]?.why||esc(nx.src[0]?.[1]||'앞에서 배운 내용을 이어서 다룹니다.')}</p><div class="act"><button class="btn pri" data-go="${nx.id}">${LABS[nx.id]?'실험 시작':'학습 시작'}${ic('r')}</button></div>`:'<h1>선택한 과정을 모두 마쳤습니다</h1>'}
+ <div class="stat"><p>바로 해볼 수 있는 실험</p>${Object.keys(LABS).map(k=>`<button class="chip" data-go="${k}">${M[k].ko}</button>`).join('')}</div></div><div>${wafer()}</div></section>
+ <div class="tracks"><span>내 과정</span><button class="chip" disabled>필수 ${CORE.length}</button>${TR.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${S.tracks.includes(t)}">${t} ${N.filter(n=>n.tier===t).length}</button>`).join('')}${S.sample?'<button class="btn sm quiet" id="reset">예시 진행 지우기</button>':''}</div>
+ ${STAGES.map((s,i)=>{const a=N.filter(n=>n.st===i),b=a.filter(n=>P.has(n.id));return`<section class="stage"><div><h2>${i}. ${s}</h2><p>${NOTE[i]}</p><p class="num">${b.filter(n=>S.done.includes(n.id)).length}/${b.length} 완료</p></div><div class="nodes">${a.map(n=>`<button class="node ${P.has(n.id)?'':'off'}" data-go="${n.id}" data-n="${n.id}">${ring(n)}<span>${n.ko}${n.tier==='core'?'':`<em>${n.tier}</em>`}</span>${LABS[n.id]?'<span class="live">실험</span>':''}</button>`).join('')}</div></section>`}).join('')}</div>`;
+ const hi=id=>{$$('.hi,.pre').forEach(e=>e.classList.remove('hi','pre'));if(!id){$('#cap').textContent='다이 하나가 노드 하나입니다';return}const n=M[id];$('#cap').textContent=n.ko;$(`#wafer [data-n=${id}]`).classList.add('hi');n.pre.forEach(p=>$(`.node[data-n=${p}]`)?.classList.add('pre'))};
+ $$('main [data-n]').forEach(e=>{e.onmouseenter=()=>hi(e.dataset.n);e.onmouseleave=()=>hi();e.onfocus=()=>hi(e.dataset.n)});
+ $$('#wafer .d').forEach(e=>e.onclick=()=>go(e.dataset.n));
+ $$('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t,y=$('main').scrollTop;S.tracks=S.tracks.includes(t)?S.tracks.filter(x=>x!==t):[...S.tracks,t];save();home();$('main').scrollTop=y});
+ $('#reset')&&($('#reset').onclick=()=>{const o=S;S={...S,done:[],runs:[],sample:false};save();home();toast('예시 진행과 기록을 지웠습니다','되돌리기',()=>{S=o;save();route()})})}
+
+/* ---------- 노드 화면 ---------- */
+let tab='lab',base=null,res=null,seed=7,timer;
+function head(n,l){const i=N.indexOf(n),dn=S.done.includes(n.id);return`<header class="lhead"><div class="row"><div><h1>${n.ko}</h1><p class="sub">${l?l.why:STAGES[n.st]+' · '+(n.tier==='core'?'필수':n.tier+' 과정')}</p></div><button class="btn sm quiet" id="pv" aria-label="이전 노드" ${i?'':'disabled'}>${ic('l')}</button><button class="btn sm quiet" id="nx" aria-label="다음 노드" ${i<74?'':'disabled'}>${ic('r')}</button><button class="btn sm" id="dn">${dn?'완료 취소':'완료로 표시'}</button></div>
+ ${l?`<div class="tabs" role="tablist">${[['lab','실험'],['read','개념'],['code','코드']].map(t=>`<button role="tab" data-tab="${t[0]}" aria-selected="${tab===t[0]}">${t[1]}</button>`).join('')}<span class="fid">시뮬레이션 수준 <b>${l.level}</b></span></div>`:'<div style="height:16px"></div>'}</header>`}
+function bindHead(n){const i=N.indexOf(n);$('#pv').onclick=()=>go(N[i-1].id);$('#nx').onclick=()=>go(N[i+1].id);$('#dn').onclick=()=>{const was=S.done.includes(n.id),t=()=>{S.done=S.done.includes(n.id)?S.done.filter(x=>x!==n.id):[...S.done,n.id];save();route()};t();toast(was?'완료를 취소했습니다':'완료했습니다','되돌리기',t)};$$('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;node(n)})}
+function read(n){const L=(t,a)=>a.length?`<h2>${t}</h2><div class="links">${a.map(p=>`<button class="chip" data-go="${p}">${ring(M[p])}${M[p].ko}</button>`).join('')}</div>`:'';
+ return`<div class="wrap read">${L('먼저 알아야 할 것',n.pre)}${L('함께 보면 좋은 것',n.rec)}${n.src.length?n.src.map(s=>`<section><h2>${esc(s[0])}</h2><p>${esc(s[1])}</p><p class="pit">자주 하는 실수: ${esc(s[2])}</p></section>`).join(''):'<section><h2>새로 추가한 노드</h2><p>원본 커리큘럼에 없던 주제라 본문을 새로 써야 합니다. 구현 단계에서 개념, 실험, 확인 문제를 채웁니다.</p></section>'}${LABS[n.id]?'':'<section><h2>실험</h2><p>이 노드의 실험은 아직 없습니다. 실험 파일을 추가하면 이 자리에 같은 조작 화면이 나타납니다.</p></section>'}${L('다음으로 이어지는 노드',N.filter(m=>m.pre.includes(n.id)).map(m=>m.id))}</div>`}
+function node(n){const l=LABS[n.id];S.last=n.id;save();side('',n);if(!l){$('main').innerHTML=head(n)+read(n);bindHead(n);$('main').scrollTop=0;return}
+ const p=S.params[n.id]={...defs(l),...S.params[n.id]};
+ $('main').innerHTML=`<div class="lab">${head(n,l)}<div id="body" style="min-height:0;overflow:auto"></div></div>`;bindHead(n);const b=$('#body');
+ if(tab==='read'){b.innerHTML=read(n);return}
+ if(tab==='code'){b.innerHTML=`<div class="wrap" style="max-width:900px"><div class="codebar"><span>실험 탭의 현재 값이 그대로 들어갑니다. 구현 예정인 로컬 패키지 mi_lab을 기준으로 한 코드입니다.</span><button class="btn sm" id="cp">${ic('copy')}복사</button></div><pre></pre></div>`;const c=l.code(p);$('pre').innerHTML=esc(c).replace(/(?<![\w&#])(-?\d+\.?\d*(?:e-?\d+)?)(?![\w;]|\*)/g,'<mark>$1</mark>');$('#cp').onclick=()=>navigator.clipboard.writeText(c).then(()=>toast('코드를 복사했습니다'),()=>{getSelection().selectAllChildren($('pre'));toast('선택했습니다. Ctrl+C로 복사하세요')});return}
+ b.style.overflow='hidden';b.innerHTML=`<div class="bench" style="height:100%"><div class="stagev"><div class="goal" id="goal"><span><b>과제</b>&nbsp; ${l.goal.t}</span><span class="st"></span></div>
+ <div class="imgs n${l.views.length}">${l.views.map((v,i)=>`<figure><figcaption>${v.t}<span>${v.s||''}</span></figcaption><canvas id="v${i}" class="${v.chart?'chart':v.smooth?'':'px'}" role="img" aria-label="${v.t}"></canvas></figure>`).join('')}</div>
+ <div class="mets num" aria-live="polite">${l.mets.map(m=>`<div class="met"><span>${m[1]}</span><b data-m="${m[0]}"></b><small>${m[2]}</small><i data-b="${m[0]}"></i></div>`).join('')}</div>
+ <div class="charts n1">${l.charts.map((v,i)=>`<figure><figcaption>${v.t}<span>${v.s||''}</span></figcaption><canvas id="c${i}" class="chart" role="img" aria-label="${v.t}"></canvas></figure>`).join('')}</div>
+ <details><summary>이 결과만으로 판단할 수 없는 것</summary><ul>${l.limits.map(t=>`<li>${t}</li>`).join('')}</ul></details></div>
+ <aside class="panel" aria-label="실험 조건"><div class="pscroll"><div class="pg"><h3>빠른 조건</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${l.presets.map((q,i)=>`<button class="chip" data-p="${i}">${q[0]}</button>`).join('')}</div></div>
+ ${l.groups.map(g=>`<div class="pg"><h3>${g.t}</h3>${g.c.map(c=>c.seg?`<div class="ctl" data-c="${c.k}"><div class="lab2"><span>${c.ko}</span></div><div class="seg" role="group" aria-label="${c.ko}">${c.seg.map(s=>`<button data-k="${c.k}" data-v="${s[0]}">${s[1]}</button>`).join('')}</div></div>`:`<div class="ctl" data-c="${c.k}"><label for="r-${c.k}"><span>${c.ko}</span><output class="num" for="r-${c.k}"></output></label><input type="range" id="r-${c.k}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}"></div>`).join('')}</div>`).join('')}</div>
+ <div class="pfoot"><button class="btn" id="pin">기준으로 고정</button><button class="btn pri" id="sv">실험 저장</button></div></aside></div>`;
+ const C=l.groups.flatMap(g=>g.c);
+ const sync=()=>{for(const c of C){const e=$(`[data-c=${c.k}]`);e.classList.toggle('chg',p[c.k]!==c.d);if(c.seg)$$('button',e).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===p[c.k]));else{const r=$('input',e);r.value=p[c.k];r.style.setProperty('--p',(p[c.k]-c.min)/(c.max-c.min)*100+'%');$('output',e).textContent=fmt(c,p[c.k]);r.setAttribute('aria-valuetext',fmt(c,p[c.k]))}}};
+ const show=()=>{l.views.forEach((v,i)=>v.d($('#v'+i),res,base));l.charts.forEach((v,i)=>v.d($('#c'+i),res,base));for(const[k,,u,f,dir]of l.mets){$(`[data-m=${k}]`).textContent=f(res.m[k]);const e=$(`[data-b=${k}]`);if(base){const d=res.m[k]-base.m[k],same=f(res.m[k])===f(base.m[k]);e.textContent=same?`기준과 같음`:`기준 ${f(base.m[k])}${u&&u[0]!=='/'?' '+u:''} · ${d*dir>0?'나아짐':'나빠짐'}`;e.style.color=same?'':d*dir>0?'var(--ok)':'var(--bad)'}else{e.textContent='';e.style.color=''}}
+  const ok=l.goal.ok(res.m,p);$('#goal').classList.toggle('ok',ok);$('#goal .st').textContent=ok?'달성':'아직 달성하지 못함';$('#pin').textContent=base?'기준 해제':'기준으로 고정'};
+ /* run은 Promise도 허용한다. 로컬 Python 엔진이 같은 자리를 쓴다. */
+ let ticket=0;const calc=async()=>{const t=++ticket,r=await l.run({...p},seed);if(t!==ticket||!$('#v0'))return;res=r;show()};
+ const upd=()=>{sync();save();clearTimeout(timer);timer=setTimeout(calc,l.slow?110:0)};
+ $$('input[type=range]').forEach(r=>r.oninput=()=>{p[r.dataset.k]=+r.value;upd()});$$('.seg button').forEach(b=>b.onclick=()=>{p[b.dataset.k]=b.dataset.v;upd()});
+ $$('[data-p]').forEach(b=>b.onclick=()=>{const o={...p};Object.assign(p,defs(l),l.presets[b.dataset.p][1]);upd();toast(l.presets[b.dataset.p][0]+' 조건을 적용했습니다','되돌리기',()=>{Object.assign(p,o);upd()})});
+ $('#pin').onclick=()=>{base=base?null:res;show()};
+ $('#sv').onclick=()=>{if(!res)return;S.runs.unshift(mk(l,{...p},res.m));save();side('',n);toast('실험을 저장했습니다','기록 보기',()=>go('runs'))};
+ node.redraw=()=>res&&$('#v0')&&show();node.reset=()=>{Object.assign(p,defs(l));upd()};sync();calc()}
+const mk=(l,p,m,at=Date.now())=>({id:Math.random().toString(36).slice(2),lab:l.id,p,m,at});
+function sampleRuns(){return[[LAB_CNR,{mode:'DF',wl:266,na:.7,px:120,size:100},2],[LAB_CNR,{},3],[LAB_D2D,{dx:.05,dy:0,br:0},26]].map(([l,q,h])=>{const p={...defs(l),...q};return mk(l,p,l.run(p,7).m,Date.now()-h*36e5)})}
+function runs(){side('runs');const R=S.runs;$('main').innerHTML=`<div class="wrap page"><h1>실험 기록</h1><p>저장한 조건을 누르면 그 상태로 실험을 다시 엽니다.${S.sample?' 아래 기록에는 예시가 섞여 있습니다.':''}</p>${R.length?`<table class="runs"><thead><tr><th>실험</th><th>결과</th><th>바꾼 조건</th><th>저장 시각</th><th aria-label="삭제"></th></tr></thead><tbody>${R.map(r=>{const l=LABS[r.lab],c=l.groups.flatMap(g=>g.c).filter(c=>r.p[c.k]!==c.d);return`<tr><td><button data-r="${r.id}" style="font-weight:600;color:var(--acc-t)">${M[r.lab].ko}</button></td><td class="num nw">${l.mets.slice(0,2).map(m=>`${m[1]} <b>${m[3](r.m[m[0]])}</b>${m[2]?' '+m[2]:''}`).join('<br>')}</td><td class="num muted">${c.length?c.map(c=>c.ko+' '+fmt(c,r.p[c.k])).join(', '):'기본값 그대로'}</td><td class="muted num nw">${new Date(r.at).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td><button class="btn sm quiet" data-d="${r.id}">삭제</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><p>아직 저장한 실험이 없습니다.</p><br><button class="btn" data-go="o_cnr">검출 한계 실험 열기</button></div>'}</div>`;
+ $$('[data-r]').forEach(b=>b.onclick=()=>{const r=S.runs.find(x=>x.id===b.dataset.r);S.params[r.lab]={...r.p};tab='lab';save();go(r.lab)});$$('[data-d]').forEach(b=>b.onclick=()=>{const o=S.runs;S.runs=o.filter(x=>x.id!==b.dataset.d);save();runs();toast('기록을 삭제했습니다','되돌리기',()=>{S.runs=o;save();runs()})})}
+let files=[];
+function images(){side('images');$('main').innerHTML=`<div class="wrap page"><h1>실습 이미지</h1><p>이미지 출처마다 쓸 수 있는 범위를 나눕니다. 이 화면에서 연 파일은 브라우저 밖으로 나가지 않습니다.</p>
+ ${[['합성 결함','조명과 센서 조건으로 만든 영상입니다. 결함 위치를 정확히 알아 채점할 수 있습니다.','지금 사용 가능'],['공개 데이터셋','라이선스와 출처를 확인한 웨이퍼·표면 결함 영상만 넣습니다.','구현 단계에서 추가'],['내 폴더','PC의 이미지를 골라 바로 엽니다. 결함 위치를 표시하면 채점에도 쓸 수 있습니다.','아래에서 미리보기'],['회사 이미지','로컬 실험에서만 쓰고 외부 전송 기능을 모두 막습니다. 기록에는 파일 이름 대신 번호만 남깁니다.','로컬 전용']].map(a=>`<div class="src"><h2>${a[0]}</h2><p>${a[1]}</p><span class="state">${a[2]}</span></div>`).join('')}
+ <label class="drop" id="drop"><input type="file" id="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">이미지를 끌어 놓거나 눌러서 고르세요</label><div class="thumbs" id="th"></div></div>`;
+ const draw=()=>{$('#th').replaceChildren(...files.map(f=>{const d=document.createElement('div'),i=new Image,s=document.createElement('span');i.src=f.u;i.alt=f.n;s.textContent=f.n;d.append(i,s);return d}))},add=a=>{const g=[...a].filter(f=>f.type.startsWith('image/'));files.push(...g.map(f=>({n:f.name,u:URL.createObjectURL(f)})));draw();toast(g.length?`${g.length}장을 열었습니다`:'이미지 파일이 아닙니다')};
+ $('#file').onchange=e=>add(e.target.files);const z=$('#drop');z.ondragover=e=>{e.preventDefault();z.classList.add('over')};z.ondragleave=()=>z.classList.remove('over');z.ondrop=e=>{e.preventDefault();z.classList.remove('over');add(e.dataTransfer.files)};draw()}
+
+/* ---------- 검색 ---------- */
+let sel=0,back;function pal(){back=document.activeElement;$('#pal').classList.add('on');const q=$('#q');q.value='';sel=0;list();q.focus()}
+function close(){$('#pal').classList.remove('on');back?.focus?.()}
+function hits(){const q=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);return N.filter(n=>{const t=(n.ko+' '+n.id+' '+STAGES[n.st]+' '+n.tier+' '+n.src.map(s=>s[0]).join(' ')).toLowerCase();return q.every(w=>t.includes(w))}).slice(0,40)}
+function list(){const h=hits();sel=Math.max(0,Math.min(sel,h.length-1));$('#hits').innerHTML=h.map((n,i)=>`<li><button data-h="${n.id}" aria-selected="${i===sel}">${ring(n)}<span>${n.ko}</span><span>${LABS[n.id]?'실험 · ':''}${STAGES[n.st]}</span></button></li>`).join('')||'<li class="empty">맞는 노드가 없습니다</li>';$$('[data-h]').forEach(b=>b.onclick=()=>{close();go(b.dataset.h)});$('[aria-selected=true]',$('#hits'))?.scrollIntoView({block:'nearest'})}
+$('#q').oninput=()=>{sel=0;list()};$('#pal').onclick=e=>{if(e.target.id==='pal')close()};
+addEventListener('keydown',e=>{const on=$('#pal').classList.contains('on');if(on){if(e.key==='Escape')close();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel+=e.key==='ArrowDown'?1:-1;list()}else if(e.key==='Enter'){const h=hits()[sel];if(h){e.preventDefault();close();go(h.id)}}return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return pal()}if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
+ if(e.key==='/'){e.preventDefault();pal()}else if(e.code==='KeyS')$('#sv')?.click();else if(e.code==='KeyB')$('#pin')?.click();else if(e.code==='KeyR'&&$('#sv'))node.reset?.();else if(e.code==='KeyJ')$('#nx')?.click();else if(e.code==='KeyK')$('#pv')?.click()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+let was='';function route(){$('#pal').classList.remove('on');const h=location.hash.slice(1)||'map';if(h!==was){base=null;res=null;if(M[h]&&M[was]===undefined)tab='lab'}const same=h===was,y=$('main').scrollTop;was=h;if(M[h])node(M[h]);else if(h==='runs')runs();else if(h==='images')images();else home();$('main').scrollTop=same?y:0;if(!same&&innerWidth<=860)scrollTo(0,0)}
+addEventListener('hashchange',route);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>node.redraw?.(),120)});
+document.fonts?.ready.then(()=>node.redraw?.());theme();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{theme();route()});
+if(!S.runs)S.runs=sampleRuns();route();
+}
+</script></body></html>

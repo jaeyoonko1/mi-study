@@ -1,5 +1,5 @@
 * text=auto eol=lf
-prototype/index.html -text
+prototype/*.html -text
 *.png binary
 *.woff2 binary
 *.ttf binary
