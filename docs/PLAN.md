@@ -2,31 +2,29 @@
 
 **`docs/BRIEF.md` 변경 2를 우선한다.** 읽기 전용 `prototype/index.html`에서 RAW·동기 계산·화면·저장을 분리한다. 로드맵, 단계 기준, 실험 3개를 단일 HTML에서 실행하고 선택적으로 로컬 Python에 연결한다.
 
-## 1. 파일과 작업 순서
+## 1. 병렬 구현 계약
 
-아래는 **구현 때 만들 경로**다. 중괄호는 파일별로 펼친다. 각 행이 독점 소유 범위다. 0을 먼저 고정하고 A~G를 동시에 진행한 뒤 H가 통합한다.
+0의 코드와 이 절을 먼저 고정한다. A·B1·B2·C·D·E·F·G는 각 행의 파일만 소유하고 H가 통합한다. 중괄호는 파일별로 펼친다.
 
 |순서·소유자|파일|책임|
 |---|---|---|
-|[ ] 0 계약|`web/src/contract.js`, `tests/contract.test.mjs`|아래 Lab·결과·메시지 검사, 기본값·범위 추출. 4절 수식, 시드, 비교 기준과 5절 HTTP 형식도 먼저 동결|
+|[x] 0 계약|`web/src/contract.js`, `tests/contract.test.mjs`|아래 Lab·결과·메시지 검사, 기본값·범위 추출. 4절 수식, 시드, 비교 기준과 5절 HTTP 형식도 먼저 동결|
 |[ ] A 콘텐츠·빌드|`web/src/content/<id>.md` 75개, `web/src/course.json`, `web/build.mjs`, `web/subset.py`, `web/fonts/<family>-OFL.txt`, `tests/build.test.mjs`|RAW·과정 데이터 이관, 자동 등록, 서브셋, CSP, 유일한 배포 산출물 `dist/index.html` 생성|
-|[ ] B 화면|`web/src/shell/{index.html,style.css,app.js,roadmap.js,levels.js,bench.js,draw.js}`, `tests/roadmap.test.mjs`|골격, 시안 CSS, 라우팅·사이드바·검색·테마·키, 계층도·단계표, 공통 단계 기준·추천, 실험·코드·기준 비교, 캔버스·그래프|
+|[ ] B1 로드맵·단계 기준|`web/src/shell/{home,levels,concept}.js`, `tests/roadmap.test.mjs`|계층도·단계표·상세, 진행·추천, 공통 주제·단계 기준|
+|[ ] B2 틀·실험|`web/src/shell/{index.html,style.css,app.js,bench.js,draw.js}`|골격·전체 CSS, 라우팅·사이드바·검색·키보드, 실험·코드 탭, 그리기|
 |[ ] C 기록·이미지|`web/src/shell/{state,runs,images}.js`, `web/src/legacy.js`, `tests/state.test.mjs`|저장·이전, 재열기·삭제·되돌리기, 번호 미리보기, 시안 전용 예시 판별 자료|
-|[ ] D 실행|`web/src/engine/{browser,worker,python}.js`, `tests/engine.test.mjs`|Worker 수명, 계산 진입점, HTTP 어댑터. B는 현재 실행 번호와 화면 반영만 소유|
+|[ ] D 실행|`web/src/engine/{browser,worker,python}.js`, `tests/engine.test.mjs`|Worker 수명, 계산 진입점, HTTP 어댑터. B2는 화면의 실행 번호와 반영을 소유|
 |[ ] E 영상|`web/src/labs/{o_cnr,r_reference}.js`, `engine/mi_lab/{optics,samples}.py`, `tests/imaging.test.mjs`, `tests/test_imaging.py`|각 실험 정의·계산·그리기·코드 생성, Python 영상 합성·판정과 양쪽 수치 시험|
 |[ ] F 학습|`web/src/labs/l_basics.js`, `engine/mi_lab/{data,train}.py`, `models/cards/l_basics.json`, `tests/train.test.mjs`, `tests/test_train.py`|합성 분할·MLP·기울기·선택적 torch, 모델 카드에 입력·분할·한계·가중치 없음 명시|
 |[ ] G 서버|`engine/mi_lab/{__init__,server}.py`, `tests/test_server.py`|패키지 진입, 루프백 HTTP·검증·작업 관리. 계산은 E/F 함수 호출|
 |[ ] H 통합|`tests/test_cross.py`, `tests/test_code.py`, `README.md`|양쪽 결과 비교, 코드 탭 실행, 사용법. 실제 검증·`docs/screens/readme.png` 촬영·커밋은 Claude 담당|
 
-앞머리는 `---` 사이 JSON 객체 `{order,id,ko,st,tier,pre,rec}`(order 0~74), 본문은 JSON 코드 블록 하나에 주제 배열을 담는다. 각 주제는 `[제목,영문,요약,30,70,결과 예측,바로 떠올리기,견적 감각,자주 하는 실수,키워드]` 10문자열이다. 빈 영문·공백·기호를 그대로 보존한다. 빌드는 order순 노드에 자동 수집한 실험을 id로 연결한다.
+### 1.1 데이터와 공통 타입
 
-틀은 주입받은 `nodes`, `labs: Map`만 순회한다. `#map/#runs/#images` 외 해시는 노드 조회, 실험 유무는 `labs.get(node.id)`로 결정한다. 빈 기록 버튼은 첫 실험의 `openLabel`과 id, 엔진 표시는 지원 목록과 서버 응답을 쓴다. 예시 판별 상수도 틀 밖에 둔다. 기존 노드에 실험을 붙일 때는 JS 한 파일만 추가한다.
-
-- `course.json`에 LAYERS·STAGES·LV·EX·TR와 배치용 tier 순서를 둔다. `layout`은 층별 영역 열 수와 tier별 노드 수로 192×66 카드 좌표를 구한다. `link`는 같은 줄이면 좌우, 나머지는 상하로 잇는다. 선행은 주황, 역방향 조회한 후속은 초록이다.
-- 필수와 선택 과정에 필수 선행을 재귀 포함한다. 계층도는 과정 밖을 흐리게, 단계표는 과정 안만 표시한다. 단계별 수와 반올림한 영역 평균도 이 집합 기준이다. RAW 순으로 본인 <70이고 모든 필수 선행 ≥30인 첫 노드를 추천한다. 없으면 추천 표시를 생략한다.
-- 우측 상세·단계 기준 탭·비실험 화면은 같은 주제 전환과 30 인지·70 활용·100 체화 세 예시를 쓴다. 점수와 같은 단계는 “지금 여기”, 바로 위는 “다음 목표”, 아래는 “지나온 단계”다. 점수는 노드 단위, 주제 선택은 세션 내 노드별로 유지한다.
-
-## 2. 실험 계약과 실행
+- A는 `web/src/content/<id>.md`를 UTF-8로 쓴다. 순서대로 한 줄 `---`, JSON 객체 한 줄 `{order:number,id:string,ko:string,st:number,tier:string,pre:string[],rec:string[]}`, 한 줄 `---`, 빈 줄, 시작 줄 ```` ```json ````과 종료 줄 ```` ``` ```` 사이에 JSON 배열 하나를 둔다. order는 0~74, st는 0~9, id는 파일명에서 확장자를 뺀 값이다.
+- 배열은 주제별 `[제목,영문,요약,30,70,결과 예측,바로 떠올리기,견적 감각,자주 하는 실수,키워드]` 10문자열이다. 영문 빈 문자열·공백·기호도 그대로 둔다. `nodes:CourseNode[]`는 order순 `{...앞머리,src:주제배열}`이다. order를 제외하고 7열로 복원하면 새 RAW 75행·147주제와 깊은 비교에서 같아야 한다.
+- `web/src/course.json`은 `{LAYERS,STAGES,LV,EX,TR,TIERS,defaultTracks}`다. 처음 다섯 값은 시안 동명 상수의 JSON이다. LAYERS는 `[층명,설명,[[st,열수],…]][]`, LV는 `[점수,단계명,설명][]`이다. TIERS는 시안 layout 순서(필수 core→광학→계측→내부 결함→디스플레이→AI→양산), defaultTracks는 광학·계측·내부 결함이다. 과정 칩 순서는 TR을 쓴다.
+- `State={version:1,levels:Record<string,0|30|70|100>,tracks:string[],view:'map'|'table',lines:boolean,last:string|null,params:Record<string,P>,runs:Run[],theme:null|'light'|'dark'}`, `Run={id:string,lab:string,p:P,m:M,at:number}`(epoch ms). 점수 누락은 0이다. last는 마지막 노드 id다.
 
 타입 표기만 TypeScript를 쓴다. 실제 코드는 의존성 없는 JS다. 모든 수는 유한값, seed는 uint32(기본 7), `version`은 양의 정수다.
 
@@ -53,11 +51,45 @@ type Lab<R extends Result> = {
 }
 ```
 
-- 각 파일은 `register(api => Lab<R>)` 한 번으로 정의한다. 빌드·Worker·페이지에 같은 팩토리를 넣고 DOM 접근은 그릴 때만 한다. 세 실험 모두 `['browser','python']`, version 1, 학습만 `slow:true`(110 ms, 나머지 0). 프리셋은 기본값 위에 덮는다.
-- 페이지는 `execute(engine,id,p,seed,signal,onProgress):Promise<R>`를 호출한다. 브라우저 계산은 Worker가 자체 AbortController로 `run`을 호출한다. 진입과 각 진행 지점에서 `signal.throwIfAborted()`를 검사한다. 화면은 현재 진행률을 %로 표시한다.
-- `api.progress(signal,fraction)`은 실행별 WeakMap에 연결한 콜백으로 0→1 단조 증가(영상 행 묶음·POD 구간, 학습 매 에폭). 요청 `{job,id,version,params,seed}`, 응답 `{job,type:'progress',fraction}` 또는 `{job,type:'result',result:R}` 또는 `{job,type:'error',message:string}`. job은 매번 새 UUID다. signal·함수는 전송하지 않는다.
-- 입력 즉시, 디바운스 **전에** 이전 타이머·실행을 취소한다. 탭·경로·엔진 전환과 재렌더도 동일하다. 취소 시 `AbortError`, Worker는 terminate, Python은 5절을 따른다. 현재 job과 일치할 때만 진행·오류·결과를 반영한다. 완료 전 저장·기준 고정을 막고 완료된 p와 m을 함께 복사한다.
-- Node 24 `node:vm`에서 신뢰한 소스만 등록해 재귀 검사한다. 파일명=id, 노드 존재·중복, enum·필수 필드·함수·튜플 길이, 빈 목록(`charts:[]` 허용), 키 유일성, seg 소속, min≤d≤max, step>0·격자, log/pow 배타, preset 키·값을 검사한다. 기본값과 전 프리셋에서 Promise·결과 크기·지표 키·포매터·goal·code 반환형도 확인한다. 실패 시 예컨대 `web/src/labs/o_cnr.js groups[1].c[2].step: 양수 필요`와 함께 비정상 종료하고 산출물을 교체하지 않는다.
+### 1.2 소스 문법과 조립 순서 (A)
+
+1. `web/src/`의 JS는 모두 ESM이다. 가져오기는 파일 상단 한 줄씩 `import { a, b } from './levels.js';`처럼 상대 경로와 확장자를 쓴다. 내보내기는 줄 처음의 `export function f(...)`, `export async function f(...)`, `export const x = ...`만 쓴다. default·별칭·재수출·동적 import·순환 참조는 금지한다. 파일 내부 전용 이름은 자유다. 빌드와 시험의 mjs는 Node 24 표준 ESM을 그대로 쓴다.
+2. A는 각 모듈을 정규화된 src 상대 경로로 구분한다. 상단 import만 `const {a,b}=modules["shell/levels.js"];`로 바꾸고, 최상위 선언의 export만 제거한 뒤 `modules[path]=(()=>{ …본문…; return {공개이름들}; })();`로 감싼다. 전체는 strict IIFE, modules는 null 프로토타입이다. 문자열·주석·Python 코드 본문은 치환하지 않는다. 지원하지 않는 구문·미해결 이름은 파일과 함께 빌드 실패다.
+3. 공통 순서는 `contract.js → shell/draw.js → labs/*.js`(파일명 오름차순)다. 각 실험은 import 없이 `register(api):Lab`을 한 번 내보낸다. A가 `entries=[{file:'web/src/labs/<id>.js',register},…]`, `api={progress,paint,gray,plot}`로 `createRegistry(entries,api,nodes)`를 호출한다. 빌드·페이지·Worker가 같은 절차로 각자 Map을 만든다. Worker에는 같은 순서의 `nodes.map(({id})=>({id}))`를 넣는다. 빌드는 모든 실험에 `await checkLab(lab,file)`을 호출한다.
+4. Worker는 공통 순서 뒤 `engine/worker.js`와 `startWorker(labs)`를 붙여 UTF-8 Base64로 만든다. 페이지는 공통 순서 뒤 `legacy.js → shell/state.js → shell/levels.js → shell/concept.js → shell/home.js → shell/runs.js → shell/images.js → engine/python.js → engine/browser.js → shell/bench.js → shell/app.js` 순서로 붙이고 마지막에 `startApp({nodes,course,labs,workerBase64})`를 한 번 호출한다. 각 호출은 해당 modules 항목의 함수다.
+5. B2 템플릿은 charset 직후 `<!--CSP-->`와 `<meta name="mi-token" content="">`, head의 `<!--STYLE-->`, body 끝의 `<!--SCHEMA-->`·`<!--APP-->`를 각 한 번 둔다. A가 각각 3절 meta, 글꼴+CSS style, `<script type="application/json" id="mi-schema">` 안의 `[...labs.values()].map(labSchema)` JSON, 인라인 classic script로 교체한다. 삽입 JSON의 <는 `\u003c`로 이스케이프한다. 스크립트 본문에 리터럴 `</script`가 남으면 실패시킨다. 빌드 중 DOM을 읽지 않는다.
+
+### 1.3 화면 연결 (B1·B2·C)
+
+아래는 파일별 **전체 공개 이름**이다. 경로는 `web/src/shell/` 기준이다. 함수 인자 root는 HTMLElement, n은 CourseNode, id는 문자열이다. 외부 파일은 아래 명시한 모듈에서만 가져온다. 모듈 전역에서 앱 상태를 찾지 않는다.
+
+- `app.js`의 `startApp({nodes,course,labs,workerBase64}):void`가 `./home.js`의 mountHome, `./concept.js`의 mountConcept, `./levels.js`의 path·average·bar·mountLevel, `./bench.js`의 mountBench·mountCode, `./runs.js`의 mountRuns, `./images.js`의 mountImages, `./state.js`의 openState, `../engine/python.js`의 createPython, `../engine/browser.js`의 createExecutor를 가져온다. `labs:Map<string,Lab>`과 `byId:Map<string,CourseNode>`를 쓴다. `#map/#runs/#images` 외 해시는 byId로 찾고 없으면 map이다. 틀에서 노드·실험 id 리터럴을 쓰지 않는다.
+- 공통 `ctx={nodes,byId,course,labs,state,topics,save,go,refresh,sidebar,toast,execute,session}`를 app이 한 번 생성한다. `topics:Map<string,number>`는 주제 인덱스(기본 0), `session={tab:'lab'|'read'|'code',base:Result|null,engine:Engine,caps:Caps|null}`는 기본 lab/null/browser/null이다. `save():boolean`은 같은 state 객체를 저장한다. `go(hash:string):void`는 # 없는 값으로 이동, `refresh():void`는 현재 경로 재표시, `sidebar():void`는 좌측만 갱신, `toast(text:string,label?:string,action?:()=>void):void`는 4.5초 안내다. execute는 1.4의 함수다.
+- app은 전환 전에 현재 화면의 `dispose():void`를 호출한다. `Screen={dispose():void,redraw?():void}`다. 리사이즈·글꼴 준비 후 현재 화면만 redraw한다. app이 `#side`, `#pal`, `#toast`, 노드 헤더·탭·이전/다음·`[data-go]` 위임을 맡는다. 노드가 바뀌면 base를 비우고 목록에서 진입하면 lab 탭을 연다. app이 home/runs/images에는 main을, mountLevel에는 .lvrow 안의 빈 컨테이너를, mountConcept(page)·mountBench·mountCode에는 헤더 아래의 빈 본문(실험은 `#body`)을 넘긴다. 각 mount는 root 내부만 교체한다. home은 panel을 교체하거나 닫을 때 자식 Screen도 dispose한다.
+- `levels.js`(import 없음)에서 `level(state,id):number`, `path(nodes,state):Set<string>`, `next(nodes,state):CourseNode|null`, `average(nodes,state):number`, `bar(state,id):string`(시안 .lv HTML), `mountLevel(root,ctx,n):void`(단계 버튼·저장·되돌리기)를 제공한다. app과 home이 사용한다. path는 필수+선택 과정과 재귀 필수 선행이다. next는 이 집합에서 본인 <70, 모든 pre ≥30인 RAW순 첫 노드다. rec는 제외한다. 평균은 반올림, 빈 집합은 0이다. 변경과 되돌리기 때 save와 refresh를 호출한다.
+- `concept.js`는 levels의 level·bar를 가져온다. `mountConcept(root,ctx,n,mode):Screen`에서 mode는 `'page'`(app의 단계 기준 탭·비실험) 또는 `'panel'`(home의 상세 본문)이다. 주제 전환·요약·30 인지·70 활용·100 체화 세 예시·실수·키워드를 공유한다. 같은 점수는 “지금 여기”, 바로 위는 “다음 목표”, 아래는 “지나온 단계”다. page는 선행·추천·후속 링크까지 그린다. panel의 관계 이동은 home이 그린다.
+- `home.js`는 levels의 여섯 함수와 mountConcept를 가져온다. `mountHome(root,ctx):Screen & {pick(id:string):void}`는 계층도·단계표·상세를 맡는다. 시안 layout/link로 5층·10영역·75카드(192×66)와 선을 계산한다. pick은 last 저장, 선택·상세 표시와 중앙 이동을 한다. 최초 선택은 유효한 last → next → 첫 노드 순이다. 노드 경로 진입 때는 app이 last를 저장한다. app은 계층도 검색 결과를 pick으로, 나머지는 go로 연결한다. 과정 밖은 지도에서 흐리게, 표에서 제외한다. 집계는 path 기준이다. 표 행 Enter·Space는 home이 기본 스크롤을 막고 클릭과 같은 선택을 한다.
+- `bench.js`는 contract의 controls·defaults와 runs의 addRun·formatControl을 가져온다. `mountBench(root,ctx,n,lab):Screen & {saveRun():void,pin():void,reset():void}`, `mountCode(root,ctx,n,lab):Screen`을 제공한다. app은 실험 탭에서만 S/B/R을 이 핸들에 연결한다. bench는 조건을 state.params에 저장하고 현재 job의 결과만 표시한다. dispose는 타이머와 실행을 취소한다.
+- `state.js`는 contract의 defaults·validateParams와 `../legacy.js`의 `isSampleRun(run:Run):boolean`을 가져온다. `openState(nodes,labs,course,warn:(message:string)=>void):{state:State,save:()=>boolean}`가 localStorage 접근·이전·오류 경고를 책임진다. legacy는 import 없이 두 시안의 예시 서명만 보유한다.
+- `runs.js`는 `formatControl(control,value:number|string):string`으로 시안 fmt를 공유한다. `addRun(ctx,lab,result):Run`은 UUID와 시각을 붙여 p·m 복사본을 앞에 삽입하고 save·sidebar를 호출한다. `mountRuns(root,ctx):Screen`은 삭제·복구, 재열기(params 복사→lab 탭→save→go), 빈 기록 버튼(노드순 첫 실험 openLabel 또는 노드명)을 담당한다. `images.js`의 `mountImages(root,ctx):Screen`은 번호 미리보기를 맡는다. 두 파일 모두 import 없이 ctx를 쓴다.
+- **CSS와 DOM은 시안 그대로** 유지한다. B2가 전체 style.css를 소유한다. B1은 `.road #cv #world #edges .card .insp .tbl .lvseg .steps .step .wrap.read`, B2는 `#app.rail #side main .lhead .tabs #body .bench .panel .mets .codebar`, C는 `.runs .drop .thumbs`와 시안의 하위 클래스·data 속성을 그대로 사용한다.
+
+### 1.4 실험·엔진 연결 (0·D·E·F·G)
+
+- `contract.js`는 import가 없다. `controls(lab):Control[]`, `defaults(lab):P`, `labSchema(lab):{id,version,engine,controls}`를 내보낸다. 서버용 controls는 `{k,seg:string[]}` 또는 `{k,min,max,step}`의 배열이다. `validateLab(lab,file):Lab`, `validateParams(lab,p):P`, `validateResult(lab,p,r):Result`, `validateRequest(lab,req):Request`, `validateMessage(lab,req,msg):Message`는 검사한 원래 인자를 반환하고 실패 시 TypeError를 던진다. `createRegistry(entries,api,nodes):Map<string,Lab>`, `checkLab(lab,file):Promise<void>`는 1.2에서 쓴다.
+- `contract.js`의 `runLab(lab,p,seed,signal,onProgress):Promise<Result>`가 실행별로 `progress(signal,fraction:number):void`를 연결하고 0·1을 보장한다. lab은 계산 중간에 api.progress를 호출한다. p는 동결한 전체 조건이다. E/F는 등록 함수 외에 단위 시험용 순수 함수를 같은 파일에서 이름으로 내보낼 수 있다. 전송 배열은 일반 Array다. 시안 순서대로 Cnr은 96×60·m={cnr,pod,psf,fp}·cur 30~500 nm 10 nm당 400회(무잡음 20×20, 현재 점 공유), Die는 132×92·m={tp,fp,rms}, Train은 G=72·va 400행·lt/lv 각각 ep+1행·m={vl,cap,nui,gap}이다.
+- `shell/draw.js`(import 없음)의 `paint(canvas,w,h,pixel:(i:number)=>RGB):CanvasRenderingContext2D`, `gray(value:number):RGB`, `plot(canvas,options):void`가 api에 들어간다. RGB는 수 3개, 점은 [x,y]다. options는 시안의 `{x,y,xt,yt,xl,yf?,h?,dot?,s:[{p,c,w?,dash?,n?,at?,dy?},…]}`다. x/y는 범위, xt/yt는 눈금 배열, yf는 숫자→문자열, dot은 점, p는 점 배열, c는 CSS 변수명이다.
+- `Request={job:string,id:string,version:number,params:P,seed:number}`(UUID v4, uint32), `Message={job,type:'progress',fraction:number}` 또는 `{job,type:'result',result:Result}` 또는 `{job,type:'error',message:string}`다. `Caps={labs:string[],torch:boolean,device:'cpu'|'cuda'|null}`이다. `onProgress(fraction:number):void`는 0~1 단조 증가다. signal은 AbortSignal이다.
+- `engine/python.js`(import 없음)의 `createPython(token:string):PythonClient`가 `capabilities():Promise<Caps>`, `run(req,signal,emit:(msg:Message)=>void):Promise<void>`를 반환한다. app이 mi-token meta를 읽고 지운다. file 또는 토큰 부재면 client=null로 두고 요청을 보내지 않는다. 연결 성공 시 session.caps를 채우고 지원 목록 교집합만 허용한다. 같은 출처에 Bearer 토큰과 JSON으로 POST한다. `/api/capabilities`는 `{}`→Caps, `/api/run`은 Request→NDJSON Message(한 줄씩 emit), abort 시 별도 `/api/cancel`은 `{job}`→204다.
+- `engine/browser.js`는 contract의 validateRequest·validateMessage를 가져온다. app이 `createExecutor(labs,workerBase64,client:PythonClient|null,onFallback:(reason:string)=>void):Execute`를 호출해 ctx.execute로 전달한다. `Execute=(engine:Engine,id:string,p:P,seed:number,signal:AbortSignal,onProgress:(fraction:number)=>void)=>Promise<Result>`다. D가 job을 생성하고 두 경로의 메시지를 검사한다. 다른 job은 무시, 오류는 reject, 사용자 취소는 AbortError다. 서버 단절 시 onFallback으로 app의 선택·안내를 갱신하고 새 job으로 브라우저 재실행한다.
+- `engine/worker.js`는 contract의 validateRequest·runLab을 가져온다. `startWorker(labs):void`가 수신기를 설치하고 `{type:'ready'}`를 보낸다. browser는 ready 후 Request 한 건을 전송한다. Worker는 자체 signal로 runLab을 호출하고 Message를 보낸다. 종료·취소·오류 때 browser가 Worker를 해제한다.
+- Python의 `optics.run`, `samples.run`, `train.run`은 모두 `(params:dict, seed:int, report:Callable[[float],None], cancelled:Callable[[],bool]) -> dict`다. 각각 검출·정합·학습 결과를 1.1과 같은 키로 반환한다. 취소 시 `concurrent.futures.CancelledError`를 던진다. G는 패키지 상대 import와 고정 허용 목록으로만 호출한다. E/F가 코드 탭의 Python 함수와 구현을 함께 소유한다.
+
+## 2. 실험 실행과 빌드 검사
+
+- 세 실험은 `engine:['browser','python']`, version 1이다. 프리셋은 기본값에 덮는다. 학습만 slow=true(110 ms), 나머지는 0 ms다. 진행률은 영상 행 묶음·POD 구간·학습 에폭마다 %로 갱신한다. signal과 함수는 전송하지 않는다.
+- 입력 즉시 디바운스 전에 이전 실행 번호를 무효화하고 타이머·요청을 취소한다. 탭·경로·엔진 전환과 재렌더도 동일하다. 현재 실행의 진행·오류·결과만 반영한다. 완료 전 저장과 기준 고정을 막는다.
+- Node 24에서 신뢰한 소스를 import한다. 파일명·노드·중복·필드·튜플·상호 배타 옵션·범위·격자·선택지와 기본/프리셋의 Promise·지표·배열·포매터·goal·code를 검사한다. 예컨대 `web/src/labs/o_cnr.js groups[1].c[2].step: 양수 필요`와 함께 실패하면 기존 산출물을 교체하지 않는다.
 
 ## 3. 단일 HTML과 CSP
 
@@ -119,13 +151,14 @@ Node 표준 모듈만 쓰고 글꼴만 Python 3.12 fontTools로 처리한다. �
 ## 5. Python 엔진
 
 - `py -3.12 -m engine.mi_lab.server`로 127.0.0.1:8765에만 바인딩한다. FastAPI/uvicorn 단일 프로세스, 프록시 헤더·API 문서·CORS·access log를 끈다. 시작마다 `secrets.token_urlsafe(32)`를 새로 만든다.
+- 실제 bind에서 EADDRINUSE(Windows 10048)면 stderr에 “127.0.0.1:8765 포트가 이미 사용 중입니다. 실행 중인 MI 엔진을 확인한 뒤 다시 시도하세요.”를 출력하고 종료 코드 1로 끝낸다. 포트 변경·기존 프로세스 종료는 하지 않는다.
 - 모든 요청의 Host는 `127.0.0.1:8765` 한 개만 허용한다. 최초 `GET /`과 `GET /index.html`만 무토큰이며 Origin이 있다면 정확히 `http://127.0.0.1:8765`여야 한다. dist 응답의 빈 meta에 토큰을 넣고 `Cache-Control: no-store`로 보낸다. JS는 읽고 meta를 지운 뒤 메모리에만 둔다. URL·저장소·로그에 토큰, 요청 본문, 헤더를 남기지 않는다.
 - [Origin이 생략될 수 있는 GET](https://fetch.spec.whatwg.org/#origin-header)을 피하려고 API는 POST만 쓴다. Origin은 위 값과 완전 일치, `Authorization: Bearer <token>`은 상수 시간 비교한다. 누락·중복·null·불일치는 거부(인증 401, 출처·호스트 403). JSON만 허용(415), 파싱 전 Content-Length와 실제 누적 바이트 모두 16 KiB 제한(413). 서버는 빌드가 HTML에 내장한 제어 스키마와 자체 함수 허용 목록으로 id·버전·키·타입·유한성·범위·step·seg·seed를 검사한다(422). 코드·경로·이미지를 받지 않는다.
 
 |POST 경로|요청 → 응답|
 |---|---|
 |`/api/capabilities`|`{}` → `{labs:string[],torch:boolean,device:'cuda'\|'cpu'\|null}`|
-|`/api/run`|2절 요청 → 200 NDJSON 진행 여러 건 후 결과 또는 오류 한 건. 중복 job 409, 미지원 503|
+|`/api/run`|1.4의 Request → 200 NDJSON 진행 여러 건 후 결과 또는 오류 한 건. 중복 job 409, 미지원 503|
 |`/api/cancel`|`{job}` → 204, 종료된 작업에도 동일|
 
 계산은 별도 실행 스레드에서 job별 Event를 행 묶음·POD 묶음·배치마다 확인한다. 취소는 별도 요청으로 보내고 원 스트림을 abort한다. 연결 종료도 Event를 세우며 종료 시 작업표에서 지운다. 사용자 취소는 재시도하지 않는다. 서버 단절·시간 초과는 상태를 알리고 현재 입력만 새 job으로 브라우저에서 재실행한다.
@@ -138,29 +171,30 @@ Node 표준 모듈만 쓰고 글꼴만 Python 3.12 fontTools로 처리한다. �
 
 - 키 `mi-lab-v1`에 `{version:1,levels:Record<nodeId,0|30|70|100>,tracks:string[],view:'map'|'table',lines:boolean,last:nodeId|null,params:Record<labId,P>,runs:Array<{id,lab,p,m,at}>,theme:null|'light'|'dark'}`를 JSON으로 저장한다. id는 문자열, at은 epoch ms다. 이미지·토큰·기준 영상은 제외한다.
 - 초기값은 전 노드 0점(미기재=0), 광학·계측·내부 결함, map, false, null, 빈 조건·기록, 시스템 테마다. last가 없거나 무효면 추천 또는 첫 노드를 선택한다. 단계 변경과 되돌리기 모두 즉시 저장하고 집계와 추천을 갱신한다.
-- 버전 없는 두 시안에서 유효한 설정·조건·기록을 옮긴다. `runs:null`은 빈 배열이다. 기존 done은 노드마다 70점으로 바꾸되 명시된 levels를 우선한다. `sample:true`면 levels·done 모두 무시한다.
+- 버전 없는 두 시안에서 유효한 설정·조건·기록을 옮긴다. `runs:null`은 빈 배열이다. done의 유효 id마다 70점을 부여한다. 명시된 유효 levels(0 포함)를 그 위에 적용한 뒤 0점 키는 생략한다. `sample:true`면 levels·done 모두 무시한다.
 - 예시 상태에서만 두 시안의 `sampleRuns()` 세 조합과 lab·전체 p·seed 7의 m이 일치하는 기록을 분리한다(오차 10⁻⁹, 두 버전 POD 모두 대조). 사용자 저장과 구별할 표식이 없어 후보만 `mi-lab-v1:sample:<uuid>`에 보관한다. 나머지 기록은 유지하며 예시 생성·지우기·안내는 제거한다.
 - JSON 손상·부분 오류·미지원 버전은 덮어쓰기 전에 원문을 `mi-lab-v1:backup:<uuid>`에 복사하고 읽어 확인한다. 유효 항목만 복구하고 불명 버전은 빈 상태로 연다. 읽기·백업·쓰기 실패 시 원본을 건드리지 않고 메모리 모드와 경고를 표시한다. 이전은 한 번만 한다.
 
 ## 7. 요구사항별 인수 시험
 
-아래는 **구현 후** 실행할 시험이다. 표의 파일은 1절의 `tests/` 기준이다.
+계약 시험은 지금 실행한다. 나머지는 해당 구현 후 실행한다. 파일은 `tests/` 기준이다.
 
 |BRIEF|시험과 통과 조건|
 |---|---|
 |§1|Edge에서 시안과 밝게/어둡게, 1440·1080·861·860·390 px 대조. 사이드바·검색·탭·프리셋 되돌리기·기준 차트·코드 복사/수동 선택·기록 재열기/삭제 복구 확인|
-|변경 2 로드맵|roadmap에서 5층·10영역·75카드 좌표, 선행·후속 경로, 과정별 집계·추천 경계 확인. Edge에서 선택·더블클릭·검색 이동, 주황/초록 선·전체 연결, 드래그·Ctrl+휠·전체·폭 맞춤·±, 계층도/단계표 전환, 행 Enter·Space 선택과 스크롤 방지 확인|
+|변경 2 로드맵|roadmap에서 5층·10영역·75카드 좌표, 선행·후속 경로, 선택 과정 밖 필수 선행 포함, 개수·영역 평균, 선행 0→30 및 본인 30→70 추천 변화·후보 없음 확인. Edge에서 선택·더블클릭·검색 이동, 주황/초록 선·전체 연결, 드래그·Ctrl+휠·전체·폭 맞춤·±, 계층도/단계표 전환, 행 Enter·Space 선택과 스크롤 방지 확인|
 |변경 2 단계|861 px 이상 우측 상시 표시, 860 px 이하 하단 창 열기·닫기 확인. 세 화면에서 네 점수별 현재·다음·이전 표시, 복수 주제 전환, 체화 예시 3종·실수·키워드 일치 확인|
-|§2·3·변경 2|build/contract에서 새 RAW와 75행 7열·147주제×10항목 순서와 문자열 깊은 비교. 틀에 실제 id 리터럴 0개. 시험용 기존 노드 JS 하나로 자동 등록, 필수 필드 삭제·오타·범위 오류마다 파일/필드 진단과 실패 확인|
+|§3 계약|contract에서 시안 제어·프리셋, 등록 순서, 누락·범위·형식 오류 경로, 기본/프리셋 반환형, 요청·응답 job, POD 일치, 진행률 격리·취소 확인|
+|§2·3·변경 2|build에서 새 RAW와 75행 7열·147주제×10항목 순서와 문자열 깊은 비교. 틀에 실제 id 리터럴 0개. 시험용 기존 노드 JS 하나로 자동 등록, 필수 필드 삭제·오타·범위 오류마다 파일/필드 진단과 실패 확인|
 |§3·6|engine 및 실제 Edge에서 dist만 복사해 file/서버 각각 세 실험 실행. Worker 시작·진행·종료, 연속 입력과 탭 이동 후 늦은 성공·실패 무시, CSP 위반·외부 요청 0건. 별도 차단 시험에서 외부 연결과 무허가 스크립트 거부|
-|§4.1·3·변경 2|imaging/test_imaging 양쪽에서 seed 1/7/99, noise=false 및 다이 ns=0으로 배열·POD·지표 동일. 30~500 간격 10, 48×400회와 무잡음 20×20 확인. 균일 배경 FP=0, dx=dy=cd=br=0이면 결함 밖 모든 D=0, FP=0|
+|§4.1·3·변경 2|imaging/test_imaging 양쪽에서 seed 1/7/99, noise=false 및 다이 ns=0으로 배열·POD·지표 동일. 30~500 간격 10, 48점 각각 400회, 무잡음 20×20, 곡선과 현재 POD 일치 확인. 균일 배경 FP=0, dx=dy=cd=br=0이면 결함 밖 모든 D=0, FP=0|
 |§4.2·4|같은 두 시험에서 BF/DF 노출 200→1500→6000→12000, 포화 전 CNR 엄격 증가. gain 1/4/8에서 CNR·판정 동일. 음수·반 DN·상한 초과로 8/12 bit 반올림과 포화 확인|
 |§4.5|test_cross에서 동일 입력을 Node와 Python에 전달. 무잡음 정수 DN·분류·개수 일치, 연속 배열·지표 절대차 ≤10⁻⁸. 잡음은 엔진별 평탄부 10만 표본의 양자화 전 평균 오차 ≤5표준오차, 분산 이론값 ±5%. 시드 0~19의 평균 POD 차 ≤0.05, FP·RMS는 보정 후 중앙값이 최저|
 |§4.6·경향|train/test_train에서 비포화 고정 소배치의 BCE+wd·‖w‖²/2 전 가중치·편향 기울기를 중앙차분(h=10⁻⁵, 절대차 ≤10⁻⁶)과 비교. torch 없어도 NumPy로 검사. 기본+전 프리셋 13건은 seed 7로 4절 판정·경향과 합성 표시 확인|
 |§5 코드·장치|test_code에서 Node가 생성한 4+4+5개 문자열을 그대로 `engine/`을 작업 경로로 Python 자식 프로세스에 전달. 출력·배열·판정 검사. torch 부재 시 학습 5건만 건너뜀, 나머지 8건 실행. 브라우저 학습과 부재 안내 확인, CUDA 환경에서는 실제 장치 확인|
-|§5 서버|test_server에서 실제 루프백 시작·재시작, 이전 토큰·위조/누락/중복 Origin·Host·인증, 초과 본문·잘못된 값 거부, 로그 무노출, 취소·연결 유실 후 작업표 비움. 브라우저에서 서버 종료 중 세 실험 재실행|
+|§5 서버|test_server에서 8765 선점 후 두 번째 기동의 안내·종료 코드 1·기존 리스너 유지 확인. 실제 루프백 시작·재시작, 이전 토큰·위조/누락/중복 Origin·Host·인증, 초과 본문·잘못된 값 거부, 로그 무노출, 취소·연결 유실 후 작업표 비움. 브라우저에서 서버 종료 중 세 실험 재실행|
 |§6 이미지|식별 가능한 이름의 파일 선택·드롭 후 입력값 초기화. 번호만 본문·alt에 표시, DOM·저장·기록·콘솔·통신에 이름/경로 없음. 미리보기 폐기 시 Blob URL 해제|
-|§7·변경 2|state에서 신규 0점·기록 0, 두 시안 done→70·levels 우선·예시 혼합 제외, 단계 변경/되돌리기·과정·보기·선·last 재로드 확인. 손상·미래 버전·저장 차단·용량 초과·두 번 이전 시 원본 또는 백업 보존|
+|§7·변경 2|state에서 신규 0점·기록 0, done→70·명시적 0 우선·0 생략 왕복·sample의 done/levels/예시 기록 제외, 단계 변경/되돌리기·과정·보기·선·last 재로드 확인. 손상·미래 버전·저장 차단·용량 초과·두 번 이전 시 원본 또는 백업 보존|
 |§8|build에서 포함 글꼴 문자표·OFL·선택 글꼴 유무별 출력 확인. 오프라인 한글·수식·코드·축 렌더 확인|
 |§9|Windows 한/영 각각 `KeyboardEvent.code`의 Slash/KeyJ/KeyK/KeyS/KeyB/KeyR로 검색·다음·이전·저장·기준·초기화. 조합 중·문자 입력 중 무시, Ctrl/⌘+K와 검색 화살표·Enter·Esc·포커스 복귀 확인|
 |§10·금지 사항|README 맨 위 합성 화면과 번호별 사용법, 실행→실험 추가→시험→한계 순 확인. 의존성 추가·전역 설치·로그인·외부 배포·push·작업 폴더 밖 수정·Codex의 .git 쓰기 없음|
