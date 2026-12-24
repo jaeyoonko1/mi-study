@@ -8,6 +8,8 @@ import { lecture } from './lectures.mjs';
 
 const root = join(import.meta.dirname, '..');
 const src = join(root, 'web/src');
+const pages = process.argv.includes('--pages');
+const overrides = pages ? { 'shell/guide.js': 'pages/guide.js', 'engine/python.js': 'pages/python.js' } : {};
 const read = file => readFileSync(join(src, file), 'utf8').replace(/\r\n?/g, '\n');
 const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const list = (dir, ext) => readdirSync(join(src, dir)).filter(f => f.endsWith(ext)).sort();
@@ -84,6 +86,7 @@ function readPractices(nodes) {
     const expected = node.id + '.txt';
     const saved = outputs.delete(expected) ? read('practice/' + expected) : '';
     const output = torch ? torchOutput(file) : saved;
+    requireField(!pages || output !== null, file, 'PyTorch 미검증 — Pages 빌드에는 torch가 필요합니다.');
     requireField(output === null || output.trim(), file, expected + ' 기대 출력 필요');
     requireField(!torch || output === null || !saved || output === saved, file, expected + ' 실행 결과 불일치');
     const purpose = code.match(/^"""(.+?)"""$/m)?.[1] ?? node.src[0][2];
@@ -120,7 +123,7 @@ function inCode(code, index) {
 }
 
 function moduleSource(file, available) {
-  const source = read(file);
+  const source = read(overrides[file] ?? file);
   requireField(!/<\/script/i.test(source), file, '스크립트 안에 </script 금지');
   let offset = 0;
   let prefix = '';
@@ -239,6 +242,35 @@ function render(template, css, schema, app) {
   return template.replace(/<!--(CSP|STYLE|SCHEMA|APP)-->/g, (_, key) => sections[key]);
 }
 
+function writeDownloads(dir, practices) {
+  const names = practices.map(n => n.id + '.py').sort();
+  const result = spawnSync('py', ['-3.12', '-B', '-X', 'utf8', '-c', String.raw`
+import sys
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+files = Path(sys.argv[1]) / "files"
+scripts = {name: (Path("web/src/practice") / name).read_bytes() for name in sys.argv[2:]}
+entries = dict(scripts)
+for module in ("__init__", "data", "optics", "samples", "train"):
+    name = f"mi_lab/{module}.py"
+    entries[name] = (Path("engine") / name).read_bytes()
+entries["README.txt"] = f"""Python 3.12를 설치하고 압축을 푼 폴더에서 다음 명령을 실행하세요.
+python -m pip install numpy scipy opencv-python torch
+python {sys.argv[2]}
+복사한 코드는 mi_lab 폴더 옆에 .py 파일로 저장해 실행하세요.
+""".encode("utf8")
+files.mkdir(parents=True, exist_ok=True)
+with ZipFile(files / "mi-lab-python.zip", "w") as archive:
+    for name, data in sorted(entries.items()):
+        archive.writestr(ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data, compress_type=ZIP_DEFLATED)
+for name, data in scripts.items():
+    (files / name).write_bytes(data)
+`, dir, ...names], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error('Pages ZIP 생성 실패: ' + (result.error?.message || result.stderr));
+  writeFileSync(join(dir, '.nojekyll'), '');
+}
+
 async function build() {
   const course = JSON.parse(read('course.json'));
   const nodes = readNodes(course);
@@ -249,24 +281,28 @@ async function build() {
     'engine/worker.js', 'startWorker', 'labs');
   const workerBase64 = Buffer.from(worker, 'utf8').toString('base64');
   const page = [...common, 'legacy.js', 'shell/state.js', 'shell/levels.js', 'shell/concept.js',
-    'shell/home.js', 'shell/runs.js', 'shell/images.js', 'engine/python.js', 'engine/browser.js',
+    'shell/home.js', 'shell/runs.js', 'shell/guide.js', 'shell/images.js', 'engine/python.js', 'engine/browser.js',
     'shell/bench.js', 'shell/app.js'];
   const app = bundle(page, labFiles, nodes, 'shell/app.js', 'startApp',
     '{nodes,course:' + json(course) + ',labs,workerBase64:' + json(workerBase64) + '}');
   const schema = await checkLabs(labFiles, nodes);
-  const html = render(read('shell/index.html'), read('shell/style.css'), schema, app);
+  const template = read('shell/index.html');
+  const html = render(pages ? template.replace(/<title>.*?<\/title>/, '<title>MI 검사 실습</title>') : template,
+    read('shell/style.css'), schema, app);
 
   const dir = join(root, '.tmp/A');
   mkdirSync(dir, { recursive: true });
-  mkdirSync(join(root, 'dist'), { recursive: true });
+  const output = join(root, pages ? 'site' : 'dist');
+  const practices = nodes.filter(n => n.practice);
+  if (pages) writeDownloads(output, practices);
+  else mkdirSync(output, { recursive: true });
   const temp = join(dir, randomUUID() + '.html');
   try {
     writeFileSync(temp, html);
-    renameSync(temp, join(root, 'dist/index.html'));
+    renameSync(temp, join(output, 'index.html'));
   } finally {
     rmSync(temp, { force: true });
   }
-  const practices = nodes.filter(n => n.practice);
   console.log('강의 ' + nodes.filter(n => n.lecture).length + '/' + nodes.length +
     ' · 실험 ' + schema.length + ' · 코드 실습 ' + practices.length +
     ' · 미검증 ' + practices.filter(n => !n.practice.output).length);

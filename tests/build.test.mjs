@@ -88,7 +88,7 @@ function fixture(t) {
   put('shell/style.css', 'body{font-family:"Noto Sans KR"}');
   put('shell/draw.js', ['paint', 'gray', 'plot'].map(k => 'export function ' + k + '() {}').join('\n'));
   for (const name of ['legacy', 'shell/state', 'shell/levels', 'shell/concept', 'shell/home',
-    'shell/runs', 'shell/images', 'engine/python', 'engine/browser', 'shell/bench']) {
+    'shell/runs', 'shell/guide', 'shell/images', 'engine/python', 'engine/browser', 'shell/bench']) {
     put(name + '.js', 'const local = 1;\nexport const label = "한글";');
   }
   put('shell/app.js', "// comment\nimport { label } from './home.js';\r\n" +

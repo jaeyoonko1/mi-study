@@ -112,7 +112,7 @@ test('느린 실험은 110 ms 대기하고 탭 이탈 뒤에는 그리지 않는
 test('안내 명령·코드·키워드는 같은 고정폭 글꼴을 쓰고 새 기본 포트와 변경 방법을 안내한다', () => {
   const css = readFileSync('web/src/shell/style.css', 'utf8');
   assert.ok(css.includes('.kw,code,pre{font-family:"JetBrains Mono",Consolas,"Noto Sans KR",monospace}'));
-  const source = readFileSync('web/src/shell/bench.js', 'utf8');
+  const source = readFileSync('web/src/shell/guide.js', 'utf8');
   assert.ok(source.includes('http://127.0.0.1:8931/'));
   assert.ok(source.includes('--port'));
 });

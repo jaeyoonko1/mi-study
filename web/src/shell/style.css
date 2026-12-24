@@ -37,6 +37,7 @@ main{overflow:auto;position:relative}
 .wrap{max-width:1180px;margin:0 auto;padding:28px 32px 56px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-weight:550;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
 .btn:hover{background:var(--fill)}.btn:active{transform:scale(.98)}
+a.btn{color:var(--ink);text-decoration:none;max-width:100%;white-space:normal}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.pri:hover{filter:brightness(1.07)}
 .btn.sm{height:28px;padding:0 10px;font-size:13px}.btn.quiet{border-color:transparent;background:none;color:var(--ink2)}.btn.quiet:hover{background:var(--fill)}
 /* roadmap */

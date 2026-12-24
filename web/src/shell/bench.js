@@ -1,4 +1,5 @@
 import { controls, defaults } from '../contract.js';
+import { engineHelp, practiceHeading, practiceSteps, practiceResult, codeGuide } from './guide.js';
 import { addRun, formatControl } from './runs.js';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -37,7 +38,7 @@ export function mountBench(root, ctx, n, lab) {
     <div class="charts n1">${lab.charts.map((v, i) => figure(v, 'c' + i, true)).join('')}</div>
     <p class="muted">합성 데이터 기준</p>
     <details><summary>이 결과만으로 판단할 수 없는 것</summary><ul>${lab.limits.map(t => `<li>${escape(t)}</li>`).join('')}</ul></details>
-    <p class="muted" data-engine-help hidden>로컬 Python 엔진을 사용하려면 프로젝트 폴더에서 <code>.venv\\Scripts\\python -m engine.mi_lab.server</code>를 실행한 뒤 <code>http://127.0.0.1:8931/</code>을 여세요. 포트를 바꾸려면 명령 끝에 <code>--port 8932</code>을 붙이고 출력된 주소를 여세요.</p></div>
+    ${engineHelp}</div>
     <aside class="panel" aria-label="실험 조건"><div class="pscroll">
       <div class="pg"><h3>빠른 조건</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${lab.presets.map(([label], i) =>
         `<button class="chip" data-p="${i}">${escape(label)}</button>`).join('')}</div></div>
@@ -75,7 +76,7 @@ export function mountBench(root, ctx, n, lab) {
   }
 
   function syncEngine() {
-    if (!lab.engine.includes('python')) return;
+    if (!engineHelp || !lab.engine.includes('python')) return;
     const { caps, engine } = session;
     const host = find('[data-engine]');
     find('[data-engine-help]').hidden = !!caps;
@@ -257,15 +258,12 @@ export function mountBench(root, ctx, n, lab) {
 export function mountCode(root, ctx, n, lab) {
   const practice = ctx.session.tab === 'practice' ? n.practice : null;
   const code = practice ? practice.code : lab.code({ ...defaults(lab), ...ctx.state.params[n.id] });
-  const intro = practice ? `<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
+  const intro = practice ? `${practiceHeading}<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
     <h3>바꿔 볼 값</h3><pre>${escape(practice.constants.join('\n'))}</pre>
-    <h3>실행 명령</h3><p>저장소 루트에서 실행하세요.</p>
-    <pre>.venv\\Scripts\\python web/src/practice/${escape(n.id)}.py</pre>` : '';
-  const result = !practice ? '' : practice.output
-    ? `<h3>기대 출력</h3><pre>${escape(practice.output)}</pre>` : '<p>미검증 — PyTorch 설치 전</p>';
+    ${practiceSteps(escape(n.id), code)}` : '';
+  const result = practice ? practiceResult(escape(practice.output ?? ''), practice.torch) : '';
   root.innerHTML = `<div class="wrap ${practice ? 'lecture' : ''}">${intro}<div class="codebar">
-    <span>${practice ? '합성 데이터 · Python' + (practice.torch ? ' · PyTorch' : '') :
-      '실험 탭의 현재 값이 그대로 들어갑니다. 로컬 패키지 mi_lab을 기준으로 한 코드입니다.'}</span>
+    <span>${practice ? '합성 데이터 · Python' + (practice.torch ? ' · PyTorch' : '') : codeGuide(code)}</span>
     <button class="btn sm" id="cp"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>복사</button>
     </div><pre class="source"></pre>${result}</div>`;
   const pre = root.querySelector('.source');

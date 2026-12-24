@@ -3,6 +3,7 @@ import { mountConcept, mountLecture } from './concept.js';
 import { path, average, bar, mountLevel } from './levels.js';
 import { mountBench, mountCode } from './bench.js';
 import { mountRuns } from './runs.js';
+import { engineStatus } from './guide.js';
 import { mountImages } from './images.js';
 import { openState } from './state.js';
 import { createPython } from '../engine/python.js';
@@ -90,8 +91,6 @@ export function startApp({ nodes, course, labs, workerBase64 }) {
     const included = path(nodes, state);
     const score = average(nodes.filter(n => included.has(n.id)), state);
     const active = id => current === id ? 'aria-current="page"' : '';
-    const engine = session.engine === 'python' ? 'Python' : '브라우저';
-    const engineInfo = session.caps ? '로컬 Python 연결됨' : '로컬 Python은 실험에서 사용 방법 확인';
     document.querySelector('#app').classList.toggle('rail', current === 'map');
     side.innerHTML = `<div class="brand"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 8h14M4 14h14M8 3v16M14 3v16" stroke="currentColor" stroke-width="1" opacity=".45"/><rect x="8" y="8" width="6" height="6" fill="var(--acc)"/></svg><span>MI 검사 실습</span></div>
       <button class="find" id="open" aria-label="검색">${icon('find')}<span>검색</span><kbd>/</kbd></button>
@@ -101,7 +100,7 @@ export function startApp({ nodes, course, labs, workerBase64 }) {
       <div class="outline">${node ? `<h3>${node.st}. ${esc(STAGES[node.st])}</h3>` +
         nodes.filter(n => n.st === node.st && (included.has(n.id) || n === node)).map(n =>
           `<button class="nav" data-go="${esc(n.id)}" ${active(n.id)}>${bar(state, n.id)}<span>${esc(n.ko)}</span></button>`).join('') : ''}</div>
-      <div class="foot"><div class="engine"><i class="dot"></i><span>${engine} 엔진 사용 중<br>${engineInfo}</span></div>
+      <div class="foot"><div class="engine"><i class="dot"></i><span>${engineStatus(session)}</span></div>
         <button class="nav" id="theme" aria-label="화면 밝기 바꾸기">${icon('sun')}<span>${document.documentElement.dataset.theme === 'dark' ? '밝은 화면' : '어두운 화면'}</span></button></div>`;
     side.querySelector('#open').onclick = openSearch;
     side.querySelector('#theme').onclick = () => {
