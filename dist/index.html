@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-gCWU3FFnBh3tTebumnsxfFvFHeM4QuRhMeFWGQlWUrE='; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-hqU1RrYT1iTq3QljcdO/NWfS0XdyEfPUImssDkSrSbA='; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'none'">
 <meta name="mi-token" content="">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MI 검사 실습 웹 시안</title>
@@ -132,6 +132,7 @@ main{overflow:auto;position:relative}
 .wrap{max-width:1180px;margin:0 auto;padding:28px 32px 56px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-weight:550;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
 .btn:hover{background:var(--fill)}.btn:active{transform:scale(.98)}
+a.btn{color:var(--ink);text-decoration:none;max-width:100%;white-space:normal}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.pri:hover{filter:brightness(1.07)}
 .btn.sm{height:28px;padding:0 10px;font-size:13px}.btn.quiet{border-color:transparent;background:none;color:var(--ink2)}.btn.quiet:hover{background:var(--fill)}
 /* roadmap */
@@ -11578,7 +11579,31 @@ function mountRuns(root, ctx) {
 
 ;return {formatControl,addRun,mountRuns};
 })();
-modules["shell/images.js"]=(()=>{
+modules["shell/guide.js"]=(()=>{
+const engineHelp = `<p class="muted" data-engine-help hidden>로컬 Python 엔진을 사용하려면 프로젝트 폴더에서 <code>.venv\\Scripts\\python -m engine.mi_lab.server</code>를 실행한 뒤 <code>http://127.0.0.1:8931/</code>을 여세요. 포트를 바꾸려면 명령 끝에 <code>--port 8932</code>을 붙이고 출력된 주소를 여세요.</p>`;
+
+function engineStatus(session) {
+  const engine = session.engine === 'python' ? 'Python' : '브라우저';
+  const engineInfo = session.caps ? '로컬 Python 연결됨' : '로컬 Python은 실험에서 사용 방법 확인';
+  return `${engine} 엔진 사용 중<br>${engineInfo}`;
+}
+
+const practiceHeading = '';
+
+function practiceSteps(id) {
+  return `<h3>실행 명령</h3><p>저장소 루트에서 실행하세요.</p>
+    <pre>.venv\\Scripts\\python web/src/practice/${id}.py</pre>`;
+}
+
+function practiceResult(output) {
+  return output ? `<h3>기대 출력</h3><pre>${output}</pre>` : '<p>미검증 — PyTorch 설치 전</p>';
+}
+
+function codeGuide() {
+  return '실험 탭의 현재 값이 그대로 들어갑니다. 로컬 패키지 mi_lab을 기준으로 한 코드입니다.';
+}
+
+const imageNotice = '이미지 출처마다 쓸 수 있는 범위를 나눕니다. 이 화면에서 연 파일은 브라우저 밖으로 나가지 않습니다.';
 const sources = [
   ['합성 결함', '조명과 센서 조건으로 만든 영상입니다. 결함 위치를 정확히 알아 채점할 수 있습니다.', '지금 사용 가능'],
   ['공개 데이터셋', '라이선스와 출처를 확인한 웨이퍼·표면 결함 영상만 넣습니다.', '구현 단계에서 추가'],
@@ -11586,11 +11611,16 @@ const sources = [
   ['회사 이미지', '로컬 실험에서만 쓰고 외부 전송 기능을 모두 막습니다. 기록에는 파일 이름 대신 번호만 남깁니다.', '로컬 전용']
 ];
 
+;return {engineHelp,engineStatus,practiceHeading,practiceSteps,practiceResult,codeGuide,imageNotice,sources};
+})();
+modules["shell/images.js"]=(()=>{
+const {imageNotice,sources}=modules["shell/guide.js"];
+
 // 화면을 다시 열 때도 순서를 유지하되 File의 이름·상대 경로와 화면별 URL은 보관하지 않는다.
 const previews = new WeakMap();
 
 function mountImages(root, ctx) {
-  root.innerHTML = `<div class="wrap page"><h1>실습 이미지</h1><p>이미지 출처마다 쓸 수 있는 범위를 나눕니다. 이 화면에서 연 파일은 브라우저 밖으로 나가지 않습니다.</p>
+  root.innerHTML = `<div class="wrap page"><h1>실습 이미지</h1><p>${imageNotice}</p>
  ${sources.map(([title, text, status]) => `<div class="src"><h2>${title}</h2><p>${text}</p><span class="state">${status}</span></div>`).join('')}
  <label class="drop" id="drop"><input type="file" id="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px">이미지를 끌어 놓거나 눌러서 고르세요</label><div class="thumbs" id="th"></div></div>`;
   const input = root.querySelector('#file');
@@ -11900,6 +11930,7 @@ function createExecutor(labs, workerBase64, client, onFallback) {
 })();
 modules["shell/bench.js"]=(()=>{
 const {controls,defaults}=modules["contract.js"];
+const {engineHelp,practiceHeading,practiceSteps,practiceResult,codeGuide}=modules["shell/guide.js"];
 const {addRun,formatControl}=modules["shell/runs.js"];
 
 const escape = value => String(value).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -11938,7 +11969,7 @@ function mountBench(root, ctx, n, lab) {
     <div class="charts n1">${lab.charts.map((v, i) => figure(v, 'c' + i, true)).join('')}</div>
     <p class="muted">합성 데이터 기준</p>
     <details><summary>이 결과만으로 판단할 수 없는 것</summary><ul>${lab.limits.map(t => `<li>${escape(t)}</li>`).join('')}</ul></details>
-    <p class="muted" data-engine-help hidden>로컬 Python 엔진을 사용하려면 프로젝트 폴더에서 <code>.venv\\Scripts\\python -m engine.mi_lab.server</code>를 실행한 뒤 <code>http://127.0.0.1:8931/</code>을 여세요. 포트를 바꾸려면 명령 끝에 <code>--port 8932</code>을 붙이고 출력된 주소를 여세요.</p></div>
+    ${engineHelp}</div>
     <aside class="panel" aria-label="실험 조건"><div class="pscroll">
       <div class="pg"><h3>빠른 조건</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${lab.presets.map(([label], i) =>
         `<button class="chip" data-p="${i}">${escape(label)}</button>`).join('')}</div></div>
@@ -11976,7 +12007,7 @@ function mountBench(root, ctx, n, lab) {
   }
 
   function syncEngine() {
-    if (!lab.engine.includes('python')) return;
+    if (!engineHelp || !lab.engine.includes('python')) return;
     const { caps, engine } = session;
     const host = find('[data-engine]');
     find('[data-engine-help]').hidden = !!caps;
@@ -12158,15 +12189,12 @@ function mountBench(root, ctx, n, lab) {
 function mountCode(root, ctx, n, lab) {
   const practice = ctx.session.tab === 'practice' ? n.practice : null;
   const code = practice ? practice.code : lab.code({ ...defaults(lab), ...ctx.state.params[n.id] });
-  const intro = practice ? `<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
+  const intro = practice ? `${practiceHeading}<h2>실습 목적</h2><p>${escape(practice.purpose)}</p>
     <h3>바꿔 볼 값</h3><pre>${escape(practice.constants.join('\n'))}</pre>
-    <h3>실행 명령</h3><p>저장소 루트에서 실행하세요.</p>
-    <pre>.venv\\Scripts\\python web/src/practice/${escape(n.id)}.py</pre>` : '';
-  const result = !practice ? '' : practice.output
-    ? `<h3>기대 출력</h3><pre>${escape(practice.output)}</pre>` : '<p>미검증 — PyTorch 설치 전</p>';
+    ${practiceSteps(escape(n.id), code)}` : '';
+  const result = practice ? practiceResult(escape(practice.output ?? ''), practice.torch) : '';
   root.innerHTML = `<div class="wrap ${practice ? 'lecture' : ''}">${intro}<div class="codebar">
-    <span>${practice ? '합성 데이터 · Python' + (practice.torch ? ' · PyTorch' : '') :
-      '실험 탭의 현재 값이 그대로 들어갑니다. 로컬 패키지 mi_lab을 기준으로 한 코드입니다.'}</span>
+    <span>${practice ? '합성 데이터 · Python' + (practice.torch ? ' · PyTorch' : '') : codeGuide(code)}</span>
     <button class="btn sm" id="cp"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1h-8v8h1"/></svg>복사</button>
     </div><pre class="source"></pre>${result}</div>`;
   const pre = root.querySelector('.source');
@@ -12194,6 +12222,7 @@ const {mountConcept,mountLecture}=modules["shell/concept.js"];
 const {path,average,bar,mountLevel}=modules["shell/levels.js"];
 const {mountBench,mountCode}=modules["shell/bench.js"];
 const {mountRuns}=modules["shell/runs.js"];
+const {engineStatus}=modules["shell/guide.js"];
 const {mountImages}=modules["shell/images.js"];
 const {openState}=modules["shell/state.js"];
 const {createPython}=modules["engine/python.js"];
@@ -12281,8 +12310,6 @@ function startApp({ nodes, course, labs, workerBase64 }) {
     const included = path(nodes, state);
     const score = average(nodes.filter(n => included.has(n.id)), state);
     const active = id => current === id ? 'aria-current="page"' : '';
-    const engine = session.engine === 'python' ? 'Python' : '브라우저';
-    const engineInfo = session.caps ? '로컬 Python 연결됨' : '로컬 Python은 실험에서 사용 방법 확인';
     document.querySelector('#app').classList.toggle('rail', current === 'map');
     side.innerHTML = `<div class="brand"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 8h14M4 14h14M8 3v16M14 3v16" stroke="currentColor" stroke-width="1" opacity=".45"/><rect x="8" y="8" width="6" height="6" fill="var(--acc)"/></svg><span>MI 검사 실습</span></div>
       <button class="find" id="open" aria-label="검색">${icon('find')}<span>검색</span><kbd>/</kbd></button>
@@ -12292,7 +12319,7 @@ function startApp({ nodes, course, labs, workerBase64 }) {
       <div class="outline">${node ? `<h3>${node.st}. ${esc(STAGES[node.st])}</h3>` +
         nodes.filter(n => n.st === node.st && (included.has(n.id) || n === node)).map(n =>
           `<button class="nav" data-go="${esc(n.id)}" ${active(n.id)}>${bar(state, n.id)}<span>${esc(n.ko)}</span></button>`).join('') : ''}</div>
-      <div class="foot"><div class="engine"><i class="dot"></i><span>${engine} 엔진 사용 중<br>${engineInfo}</span></div>
+      <div class="foot"><div class="engine"><i class="dot"></i><span>${engineStatus(session)}</span></div>
         <button class="nav" id="theme" aria-label="화면 밝기 바꾸기">${icon('sun')}<span>${document.documentElement.dataset.theme === 'dark' ? '밝은 화면' : '어두운 화면'}</span></button></div>`;
     side.querySelector('#open').onclick = openSearch;
     side.querySelector('#theme').onclick = () => {
